@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/constants/app_constants.dart';
 import 'core/theme/app_theme.dart';
+
+import 'navigation/app_routes.dart';
 import 'screens/auth/splash_screen.dart';
 
 void main() {
@@ -23,6 +25,8 @@ class MyApp extends StatelessWidget {
       themeMode: ThemeMode.system,
 
       home: const SplashScreen(),
+
+      routes: AppRoutes.routes,
     );
   }
 }

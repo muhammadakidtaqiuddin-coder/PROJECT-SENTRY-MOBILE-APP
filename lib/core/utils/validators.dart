@@ -1,4 +1,3 @@
-
 /// Centralised form validation for the mobile application.
 class Validators {
   Validators._();
@@ -22,9 +21,7 @@ class Validators {
       return 'Email address is required.';
     }
 
-    final emailPattern = RegExp(
-      r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
-    );
+    final emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 
     if (!emailPattern.hasMatch(value.trim())) {
       return 'Please enter a valid email address.';
@@ -39,13 +36,9 @@ class Validators {
       return 'Phone number is required.';
     }
 
-    final normalized = value
-        .trim()
-        .replaceAll(RegExp(r'[\s()-]'), '');
+    final normalized = value.trim().replaceAll(RegExp(r'[\s()-]'), '');
 
-    final phonePattern = RegExp(
-      r'^\+?[0-9]{8,15}$',
-    );
+    final phonePattern = RegExp(r'^\+?[0-9]{8,15}$');
 
     if (!phonePattern.hasMatch(normalized)) {
       return 'Please enter a valid phone number.';
@@ -77,10 +70,7 @@ class Validators {
   }
 
   // Password confirmation validation
-  static String? confirmPassword(
-    String? value,
-    String password,
-  ) {
+  static String? confirmPassword(String? value, String password) {
     if (value == null || value.isEmpty) {
       return 'Please confirm your password.';
     }

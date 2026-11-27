@@ -7,10 +7,7 @@ import '../../widgets/common/sentry_logo.dart';
 import '../../widgets/common/custom_button.dart';
 import '../../widgets/common/custom_text_field.dart';
 
-import '../dev/mock_home_screen.dart';
-
-import 'register_screen.dart';
-import 'forgot_password_screen.dart';
+import '../../navigation/app_routes.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -41,7 +38,7 @@ class _LoginScreenState extends State<LoginScreen> {
       _isLoading = true;
     });
 
-    // Temporary mock authentication delay.
+    // Simulated authentication.
     // Replace with Firebase Authentication in Phase 3.
     await Future<void>.delayed(const Duration(milliseconds: 800));
 
@@ -53,19 +50,16 @@ class _LoginScreenState extends State<LoginScreen> {
       _isLoading = false;
     });
 
-    await Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const MockHomeScreen()));
+    Navigator.of(context)
+        .pushNamedAndRemoveUntil(AppRoutes.home, (route) => false);
   }
 
   void _openRegistration() {
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const RegisterScreen()));
+    Navigator.of(context).pushNamed(AppRoutes.register);
   }
 
   void _openForgotPassword() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const ForgotPasswordScreen()),
-    );
+    Navigator.of(context).pushNamed(AppRoutes.forgotPassword);
   }
 
   @override

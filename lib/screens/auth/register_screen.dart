@@ -1,4 +1,3 @@
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants/app_constants.dart';
@@ -12,19 +11,16 @@ class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
   @override
-  State<RegisterScreen> createState() =>
-      _RegisterScreenState();
+  State<RegisterScreen> createState() => _RegisterScreenState();
 }
 
-class _RegisterScreenState
-    extends State<RegisterScreen> {
+class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
 
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _confirmPasswordController =
-      TextEditingController();
+  final _confirmPasswordController = TextEditingController();
 
   bool _isLoading = false;
 
@@ -42,9 +38,7 @@ class _RegisterScreenState
     });
 
     // Mock registration only.
-    await Future<void>.delayed(
-      const Duration(milliseconds: 800),
-    );
+    await Future<void>.delayed(const Duration(milliseconds: 800));
 
     if (!mounted) return;
 
@@ -60,10 +54,7 @@ class _RegisterScreenState
       barrierDismissible: false,
       builder: (dialogContext) {
         return AlertDialog(
-          icon: const Icon(
-            Icons.check_circle_outline,
-            size: 48,
-          ),
+          icon: const Icon(Icons.check_circle_outline, size: 48),
           title: const Text('Registration preview'),
           content: const Text(
             'Your form passed validation. '
@@ -107,81 +98,60 @@ class _RegisterScreenState
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: 480,
-            ),
+            constraints: const BoxConstraints(maxWidth: 480),
 
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(
-                AppConstants.screenPadding,
-              ),
+              padding: const EdgeInsets.all(AppConstants.screenPadding),
 
               child: Form(
                 key: _formKey,
 
                 child: Column(
-                  crossAxisAlignment:
-                      CrossAxisAlignment.stretch,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
 
                   children: [
-                    const SentryLogo(
-                      size: 64,
-                      showTitle: false,
-                    ),
+                    const SentryLogo(size: 64, showTitle: false),
 
-                    const SizedBox(
-                      height: AppConstants.spacingLg,
-                    ),
+                    const SizedBox(height: AppConstants.spacingLg),
 
                     Text(
                       'Create account',
                       style: theme.textTheme.headlineLarge,
                     ),
 
-                    const SizedBox(
-                      height: AppConstants.spacingSm,
-                    ),
+                    const SizedBox(height: AppConstants.spacingSm),
 
                     Text(
                       'Start your messaging journey.',
                       style: theme.textTheme.bodyMedium,
                     ),
 
-                    const SizedBox(
-                      height: AppConstants.spacingLg,
-                    ),
+                    const SizedBox(height: AppConstants.spacingLg),
 
                     CustomTextField(
                       controller: _nameController,
                       label: 'Full name',
                       hint: 'Enter your full name',
                       prefixIcon: Icons.person_outline,
-                      textInputAction:
-                          TextInputAction.next,
+                      textInputAction: TextInputAction.next,
                       validator: Validators.fullName,
                       enabled: !_isLoading,
                     ),
 
-                    const SizedBox(
-                      height: AppConstants.spacingMd,
-                    ),
+                    const SizedBox(height: AppConstants.spacingMd),
 
                     CustomTextField(
                       controller: _emailController,
                       label: 'Email address',
                       hint: 'Enter your email address',
                       prefixIcon: Icons.email_outlined,
-                      keyboardType:
-                          TextInputType.emailAddress,
-                      textInputAction:
-                          TextInputAction.next,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
                       validator: Validators.email,
                       enabled: !_isLoading,
                     ),
 
-                    const SizedBox(
-                      height: AppConstants.spacingMd,
-                    ),
+                    const SizedBox(height: AppConstants.spacingMd),
 
                     CustomTextField(
                       controller: _passwordController,
@@ -190,25 +160,20 @@ class _RegisterScreenState
                       helperText: 'At least 8 characters',
                       prefixIcon: Icons.lock_outline,
                       isPassword: true,
-                      textInputAction:
-                          TextInputAction.next,
+                      textInputAction: TextInputAction.next,
                       validator: Validators.password,
                       enabled: !_isLoading,
                     ),
 
-                    const SizedBox(
-                      height: AppConstants.spacingMd,
-                    ),
+                    const SizedBox(height: AppConstants.spacingMd),
 
                     CustomTextField(
-                      controller:
-                          _confirmPasswordController,
+                      controller: _confirmPasswordController,
                       label: 'Confirm password',
                       hint: 'Re-enter your password',
                       prefixIcon: Icons.lock_outline,
                       isPassword: true,
-                      textInputAction:
-                          TextInputAction.done,
+                      textInputAction: TextInputAction.done,
                       validator: (value) {
                         return Validators.confirmPassword(
                           value,
@@ -219,9 +184,7 @@ class _RegisterScreenState
                       onSubmitted: (_) => _register(),
                     ),
 
-                    const SizedBox(
-                      height: AppConstants.spacingLg,
-                    ),
+                    const SizedBox(height: AppConstants.spacingLg),
 
                     CustomButton(
                       label: 'Create Account',
@@ -230,33 +193,25 @@ class _RegisterScreenState
                       loadingLabel: 'Please wait...',
                     ),
 
-                    const SizedBox(
-                      height: AppConstants.spacingMd,
-                    ),
+                    const SizedBox(height: AppConstants.spacingMd),
 
                     Wrap(
                       alignment: WrapAlignment.center,
-                      crossAxisAlignment:
-                          WrapCrossAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        const Text(
-                          'Already have an account?',
-                        ),
+                        const Text('Already have an account?'),
                         TextButton(
                           onPressed: _isLoading
                               ? null
                               : () {
-                                  Navigator.of(context)
-                                      .pop();
+                                  Navigator.of(context).pop();
                                 },
                           child: const Text('Sign In'),
                         ),
                       ],
                     ),
 
-                    const SizedBox(
-                      height: AppConstants.spacingMd,
-                    ),
+                    const SizedBox(height: AppConstants.spacingMd),
 
                     Text(
                       'Prototype mode — use sample '
