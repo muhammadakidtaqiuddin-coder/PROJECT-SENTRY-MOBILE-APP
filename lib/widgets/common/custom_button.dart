@@ -1,15 +1,9 @@
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_colors.dart';
 
-enum CustomButtonType {
-  primary,
-  outlined,
-  text,
-  destructive,
-}
+enum CustomButtonType { primary, outlined, text, destructive }
 
 /// Reusable application button with loading support.
 class CustomButton extends StatelessWidget {
@@ -36,15 +30,12 @@ class CustomButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    final callback = isLoading
-        ? null
-        : onPressed;
+    final callback = isLoading ? null : onPressed;
 
     final loadingColor =
-        type == CustomButtonType.outlined ||
-                type == CustomButtonType.text
-            ? colorScheme.primary
-            : AppColors.white;
+        type == CustomButtonType.outlined || type == CustomButtonType.text
+        ? colorScheme.primary
+        : AppColors.white;
 
     final Widget content = Row(
       mainAxisSize: MainAxisSize.min,
@@ -59,17 +50,10 @@ class CustomButton extends StatelessWidget {
               color: loadingColor,
             ),
           ),
-          const SizedBox(
-            width: AppConstants.spacingSm,
-          ),
+          const SizedBox(width: AppConstants.spacingSm),
         ] else if (icon != null) ...[
-          Icon(
-            icon,
-            size: 20,
-          ),
-          const SizedBox(
-            width: AppConstants.spacingSm,
-          ),
+          Icon(icon, size: 20),
+          const SizedBox(width: AppConstants.spacingSm),
         ],
 
         Flexible(
@@ -85,24 +69,15 @@ class CustomButton extends StatelessWidget {
 
     switch (type) {
       case CustomButtonType.primary:
-        button = FilledButton(
-          onPressed: callback,
-          child: content,
-        );
+        button = FilledButton(onPressed: callback, child: content);
         break;
 
       case CustomButtonType.outlined:
-        button = OutlinedButton(
-          onPressed: callback,
-          child: content,
-        );
+        button = OutlinedButton(onPressed: callback, child: content);
         break;
 
       case CustomButtonType.text:
-        button = TextButton(
-          onPressed: callback,
-          child: content,
-        );
+        button = TextButton(onPressed: callback, child: content);
         break;
 
       case CustomButtonType.destructive:
@@ -120,9 +95,7 @@ class CustomButton extends StatelessWidget {
     return SizedBox(
       width: isFullWidth ? double.infinity : null,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          minHeight: AppConstants.buttonHeight,
-        ),
+        constraints: const BoxConstraints(minHeight: AppConstants.buttonHeight),
         child: button,
       ),
     );
