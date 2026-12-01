@@ -1,13 +1,10 @@
-
 import '../models/conversation_model.dart';
 import '../models/message_model.dart';
 
 class MockConversations {
   MockConversations._();
 
-  static List<ConversationModel> generate(
-    List<MessageModel> messages,
-  ) {
+  static List<ConversationModel> generate(List<MessageModel> messages) {
     final now = DateTime.now();
 
     final definitions = <String, String>{
@@ -18,27 +15,23 @@ class MockConversations {
     };
 
     return definitions.entries.map((entry) {
-      final conversationMessages = messages
+      final conversationMessages =
+          messages
+              .where((message) => message.conversationId == entry.key)
+              .toList()
+            ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+
+      final lastMessage = conversationMessages.isNotEmpty
+          ? conversationMessages.last
+          : null;
+
+      final unreadCount = conversationMessages
           .where(
             (message) =>
-                message.conversationId == entry.key,
+                message.recipientId == 'user_001' &&
+                message.status != MessageStatus.read,
           )
-          .toList()
-        ..sort(
-          (a, b) =>
-              a.createdAt.compareTo(b.createdAt),
-        );
-
-      final lastMessage =
-          conversationMessages.isNotEmpty
-              ? conversationMessages.last
-              : null;
-
-      final unreadCount = conversationMessages.where(
-        (message) =>
-            message.recipientId == 'user_001' &&
-            message.status != MessageStatus.read,
-      ).length;
+          .length;
 
       return ConversationModel(
         id: entry.key,

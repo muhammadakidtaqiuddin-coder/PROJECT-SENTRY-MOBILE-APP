@@ -1,13 +1,9 @@
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants/app_constants.dart';
 
 class ChatsScreen extends StatelessWidget {
-  const ChatsScreen({
-    super.key,
-    required this.onNewChat,
-  });
+  const ChatsScreen({super.key, required this.onNewChat});
 
   final VoidCallback onNewChat;
 
@@ -18,9 +14,7 @@ class ChatsScreen extends StatelessWidget {
 
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(
-          AppConstants.screenPadding,
-        ),
+        padding: const EdgeInsets.all(AppConstants.screenPadding),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -38,9 +32,7 @@ class ChatsScreen extends StatelessWidget {
               ),
             ),
 
-            const SizedBox(
-              height: AppConstants.spacingLg,
-            ),
+            const SizedBox(height: AppConstants.spacingLg),
 
             Text(
               'No conversations yet',
@@ -48,9 +40,7 @@ class ChatsScreen extends StatelessWidget {
               style: theme.textTheme.titleLarge,
             ),
 
-            const SizedBox(
-              height: AppConstants.spacingSm,
-            ),
+            const SizedBox(height: AppConstants.spacingSm),
 
             Text(
               'Start a conversation with one of your contacts.',
@@ -58,9 +48,7 @@ class ChatsScreen extends StatelessWidget {
               style: theme.textTheme.bodyMedium,
             ),
 
-            const SizedBox(
-              height: AppConstants.spacingLg,
-            ),
+            const SizedBox(height: AppConstants.spacingLg),
 
             FilledButton.icon(
               onPressed: onNewChat,
