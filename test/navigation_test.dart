@@ -20,13 +20,42 @@ Future<void> launchMainNavigation(WidgetTester tester) async {
 Finder destination(String label) {
   return find.descendant(
     of: find.byType(NavigationBar),
+
     matching: find.text(label),
   );
 }
 
+Future<void> openSettings(WidgetTester tester) async {
+  await tester.tap(destination('Settings'));
+
+  await tester.pumpAndSettle();
+}
+
+Future<void> openLogoutDialog(WidgetTester tester) async {
+  await openSettings(tester);
+
+  final logoutButton = find.text('Log Out');
+
+  await tester.scrollUntilVisible(
+    logoutButton,
+    200,
+
+    scrollable: find.descendant(
+      of: find.byType(SettingsScreen),
+
+      matching: find.byType(Scrollable),
+    ),
+  );
+
+  await tester.tap(logoutButton);
+
+  await tester.pumpAndSettle();
+}
+
 void main() {
   group('Main navigation', () {
-    testWidgets('Chats is the default tab', (WidgetTester tester) async {
+    // TEST 01
+    testWidgets('Chats is the default tab', (tester) async {
       await launchMainNavigation(tester);
 
       final navigationBar = tester.widget<NavigationBar>(
@@ -35,10 +64,13 @@ void main() {
 
       expect(navigationBar.selectedIndex, 0);
 
-      expect(find.text('No conversations yet'), findsOneWidget);
+      expect(find.text('Aisyah Rahman'), findsOneWidget);
+
+      expect(find.byKey(const Key('chat_search_field')), findsOneWidget);
     });
 
-    testWidgets('Contacts tab can be opened', (WidgetTester tester) async {
+    // TEST 02
+    testWidgets('Contacts tab can be opened', (tester) async {
       await launchMainNavigation(tester);
 
       await tester.tap(destination('Contacts'));
@@ -51,15 +83,14 @@ void main() {
 
       expect(navigationBar.selectedIndex, 1);
 
-      expect(find.text('No contacts yet'), findsOneWidget);
+      expect(find.text('5 contacts'), findsOneWidget);
     });
 
-    testWidgets('Settings tab can be opened', (WidgetTester tester) async {
+    // TEST 03
+    testWidgets('Settings tab can be opened', (tester) async {
       await launchMainNavigation(tester);
 
-      await tester.tap(destination('Settings'));
-
-      await tester.pumpAndSettle();
+      await openSettings(tester);
 
       final navigationBar = tester.widget<NavigationBar>(
         find.byType(NavigationBar),
@@ -70,19 +101,25 @@ void main() {
       expect(find.text('Demo User'), findsOneWidget);
     });
 
-    testWidgets('New Chat navigates to Contacts', (WidgetTester tester) async {
+    // TEST 04
+    testWidgets('New conversation opens Contacts', (tester) async {
       await launchMainNavigation(tester);
 
-      await tester.tap(find.text('New Chat'));
+      await tester.tap(find.byKey(const Key('new_conversation_fab')));
 
       await tester.pumpAndSettle();
 
-      expect(find.text('No contacts yet'), findsOneWidget);
+      expect(find.text('5 contacts'), findsOneWidget);
+
+      final navigationBar = tester.widget<NavigationBar>(
+        find.byType(NavigationBar),
+      );
+
+      expect(navigationBar.selectedIndex, 1);
     });
 
-    testWidgets('All three tab screens remain mounted', (
-      WidgetTester tester,
-    ) async {
+    // TEST 05
+    testWidgets('All three tab screens remain mounted', (tester) async {
       await launchMainNavigation(tester);
 
       expect(find.byType(ChatsScreen, skipOffstage: false), findsOneWidget);
@@ -92,37 +129,22 @@ void main() {
       expect(find.byType(SettingsScreen, skipOffstage: false), findsOneWidget);
     });
 
-    testWidgets('Confirmed logout returns to login', (
-      WidgetTester tester,
-    ) async {
+    // TEST 06
+    testWidgets('Confirmed logout returns to login', (tester) async {
       await launchMainNavigation(tester);
 
-      await tester.tap(destination('Settings'));
-
-      await tester.pumpAndSettle();
-
-      final logoutButton = find.text('Log Out');
-
-      await tester.scrollUntilVisible(
-        logoutButton,
-        200,
-        scrollable: find.descendant(
-          of: find.byType(SettingsScreen),
-          matching: find.byType(Scrollable),
-        ),
-      );
-
-      await tester.tap(logoutButton);
-      await tester.pumpAndSettle();
+      await openLogoutDialog(tester);
 
       expect(find.byType(AlertDialog), findsOneWidget);
 
       final confirmButton = find.descendant(
         of: find.byType(AlertDialog),
+
         matching: find.text('Log Out'),
       );
 
       await tester.tap(confirmButton);
+
       await tester.pumpAndSettle();
 
       expect(find.byType(LoginScreen), findsOneWidget);
@@ -134,32 +156,16 @@ void main() {
       expect(Navigator.of(loginContext).canPop(), isFalse);
     });
 
-    testWidgets('Cancelling logout preserves the session', (
-      WidgetTester tester,
-    ) async {
+    // TEST 07
+    testWidgets('Cancelling logout preserves the session', (tester) async {
       await launchMainNavigation(tester);
 
-      await tester.tap(destination('Settings'));
-
-      await tester.pumpAndSettle();
-
-      final logoutButton = find.text('Log Out');
-
-      await tester.scrollUntilVisible(
-        logoutButton,
-        200,
-        scrollable: find.descendant(
-          of: find.byType(SettingsScreen),
-          matching: find.byType(Scrollable),
-        ),
-      );
-
-      await tester.tap(logoutButton);
-      await tester.pumpAndSettle();
+      await openLogoutDialog(tester);
 
       await tester.tap(
         find.descendant(
           of: find.byType(AlertDialog),
+
           matching: find.text('Cancel'),
         ),
       );

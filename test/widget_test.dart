@@ -107,7 +107,7 @@ void main() {
       expect(find.byType(MainNavigation), findsOneWidget);
 
       // Verify that Chats is the default screen.
-      expect(find.text('No conversations yet'), findsOneWidget);
+      expect(find.text('Aisyah Rahman'), findsOneWidget);
 
       // Verify that LoginScreen has been removed.
       expect(find.byType(LoginScreen), findsNothing);
