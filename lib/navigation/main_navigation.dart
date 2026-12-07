@@ -31,10 +31,6 @@ class _MainNavigationState extends State<MainNavigation> {
 
   static const List<String> _titles = ['Chats', 'Contacts', 'Settings'];
 
-  // ==========================================
-  // INITIALIZATION
-  // ==========================================
-
   @override
   void initState() {
     super.initState();
@@ -46,27 +42,22 @@ class _MainNavigationState extends State<MainNavigation> {
     _screens = [
       ChatsScreen(
         controller: _messagingController,
-
         securityController: _securityController,
-
         onOpenConversation: _openConversation,
-
         onNewChat: _openContacts,
       ),
 
       ContactsScreen(
         controller: _messagingController,
-
         onContactSelected: _openContact,
       ),
 
-      const SettingsScreen(),
+      SettingsScreen(
+        messagingController: _messagingController,
+        securityController: _securityController,
+      ),
     ];
   }
-
-  // ==========================================
-  // TAB NAVIGATION
-  // ==========================================
 
   void _selectTab(int index) {
     if (_selectedIndex == index) {
@@ -86,23 +77,13 @@ class _MainNavigationState extends State<MainNavigation> {
     _selectTab(1);
   }
 
-  // ==========================================
-  // CONTACT SELECTION
-  // ==========================================
-
   void _openContact(UserModel contact) {
     final conversation = _messagingController.startConversation(contact.id);
 
-    // Return to Chats when the conversation
-    // screen is closed.
     _selectTab(0);
 
     _openConversation(conversation);
   }
-
-  // ==========================================
-  // OPEN INDIVIDUAL CONVERSATION
-  // ==========================================
 
   void _openConversation(ConversationModel conversation) {
     FocusScope.of(context).unfocus();
@@ -122,15 +103,12 @@ class _MainNavigationState extends State<MainNavigation> {
     );
   }
 
-  // ==========================================
-  // CHAT NAVIGATION ICON
-  // ==========================================
-
   Widget _buildChatsIcon(bool selected) {
     final unreadCount = _messagingController.totalUnreadCount;
 
     return Stack(
       clipBehavior: Clip.none,
+
       children: [
         Icon(selected ? Icons.chat_bubble : Icons.chat_bubble_outline),
 
@@ -138,15 +116,12 @@ class _MainNavigationState extends State<MainNavigation> {
           Positioned(
             top: -10,
             right: -16,
+
             child: UnreadBadge(count: unreadCount),
           ),
       ],
     );
   }
-
-  // ==========================================
-  // FLOATING ACTION BUTTON
-  // ==========================================
 
   Widget? _buildFloatingActionButton() {
     if (_selectedIndex != 0) {
@@ -166,10 +141,6 @@ class _MainNavigationState extends State<MainNavigation> {
     );
   }
 
-  // ==========================================
-  // CONTROLLER LIFECYCLE
-  // ==========================================
-
   @override
   void dispose() {
     _messagingController.dispose();
@@ -178,10 +149,6 @@ class _MainNavigationState extends State<MainNavigation> {
 
     super.dispose();
   }
-
-  // ==========================================
-  // MAIN NAVIGATION SCREEN
-  // ==========================================
 
   @override
   Widget build(BuildContext context) {

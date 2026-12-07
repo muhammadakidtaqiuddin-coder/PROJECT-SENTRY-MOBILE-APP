@@ -1,23 +1,69 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../core/constants/app_constants.dart';
-import '../../widgets/common/profile_avatar.dart';
-import '../../widgets/common/custom_button.dart';
 
 import '../../navigation/app_routes.dart';
 
-class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key});
+import '../../providers/messaging_controller.dart';
+import '../../providers/security_controller.dart';
 
-  void _showComingSoon(BuildContext context, String feature) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('$feature settings will be available in Phase 2.7.'),
-        ),
-      );
+import '../../widgets/common/profile_avatar.dart';
+import '../../widgets/common/custom_button.dart';
+
+import 'developer_options_screen.dart';
+import 'settings_detail_screens.dart';
+
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({
+    super.key,
+    required this.messagingController,
+    required this.securityController,
+  });
+
+  final MessagingController messagingController;
+  final SecurityController securityController;
+
+  // ==========================================
+  // SETTINGS NAVIGATION
+  // ==========================================
+
+  void _openScreen(BuildContext context, Widget screen) {
+    Navigator.of(context)
+        .push<void>(MaterialPageRoute<void>(builder: (_) => screen));
   }
+
+  void _openDeveloperOptions(BuildContext context) {
+    if (!kDebugMode) {
+      return;
+    }
+
+    _openScreen(
+      context,
+
+      DeveloperOptionsScreen(
+        messagingController: messagingController,
+        securityController: securityController,
+      ),
+    );
+  }
+
+  void _showAppearancePlaceholder(BuildContext context) {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Appearance controls will be '
+          'implemented in the next stage.',
+        ),
+      ),
+    );
+  }
+
+  // ==========================================
+  // LOGOUT
+  // ==========================================
 
   Future<void> _confirmLogout(BuildContext context) async {
     final confirmed = await showDialog<bool>(
@@ -27,13 +73,17 @@ class SettingsScreen extends StatelessWidget {
         return AlertDialog(
           title: const Text('Log out?'),
 
-          content: const Text('You will return to the sign-in screen.'),
+          content: const Text(
+            'Are you sure you want to log out '
+            'of your account?',
+          ),
 
           actions: [
             TextButton(
               onPressed: () {
                 Navigator.of(dialogContext).pop(false);
               },
+
               child: const Text('Cancel'),
             ),
 
@@ -41,6 +91,7 @@ class SettingsScreen extends StatelessWidget {
               onPressed: () {
                 Navigator.of(dialogContext).pop(true);
               },
+
               child: const Text('Log Out'),
             ),
           ],
@@ -48,24 +99,78 @@ class SettingsScreen extends StatelessWidget {
       },
     );
 
-    if (confirmed != true || !context.mounted) {
+    if (!context.mounted || confirmed != true) {
       return;
     }
 
-    // Mock logout only.
-    // Firebase sign-out will be implemented in Phase 3.
     Navigator.of(context)
         .pushNamedAndRemoveUntil(AppRoutes.login, (route) => false);
   }
 
-  Widget _settingsTile(
-    BuildContext context, {
+  // ==========================================
+  // PROFILE CARD
+  // ==========================================
+
+  Widget _buildProfile(BuildContext context) {
+    final theme = Theme.of(context);
+
+    final user = messagingController.currentUser;
+
+    return Card(
+      margin: EdgeInsets.zero,
+
+      child: Padding(
+        padding: const EdgeInsets.all(AppConstants.cardPadding),
+
+        child: Row(
+          children: [
+            ProfileAvatar(
+              name: user.displayName,
+              imageUrl: user.avatarUrl,
+              size: AppConstants.avatarLg,
+            ),
+
+            const SizedBox(width: AppConstants.spacingMd),
+
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+
+                children: [
+                  Text(user.displayName, style: theme.textTheme.titleLarge),
+
+                  const SizedBox(height: AppConstants.spacingXs),
+
+                  Text(user.email, style: theme.textTheme.bodyMedium),
+
+                  const SizedBox(height: AppConstants.spacingXs),
+
+                  Text('Prototype account', style: theme.textTheme.bodySmall),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ==========================================
+  // REUSABLE SETTINGS TILE
+  // ==========================================
+
+  Widget _buildSettingsTile({
+    required BuildContext context,
     required IconData icon,
     required String title,
     required String subtitle,
+    required VoidCallback onTap,
+    Key? key,
   }) {
     return ListTile(
-      leading: Icon(icon),
+      key: key,
+
+      leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
 
       title: Text(title),
 
@@ -73,148 +178,259 @@ class SettingsScreen extends StatelessWidget {
 
       trailing: const Icon(Icons.chevron_right),
 
-      onTap: () {
-        _showComingSoon(context, title);
-      },
+      onTap: onTap,
     );
   }
+
+  Widget _buildSectionTitle(BuildContext context, String title) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppConstants.spacingSm),
+
+      child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+    );
+  }
+
+  // ==========================================
+  // PREFERENCES
+  // ==========================================
+
+  Widget _buildPreferences(BuildContext context) {
+    return Card(
+      margin: EdgeInsets.zero,
+
+      child: Column(
+        children: [
+          _buildSettingsTile(
+            key: const Key('account_settings_tile'),
+
+            context: context,
+            icon: Icons.person_outline,
+            title: 'Account',
+            subtitle: 'Manage your profile',
+
+            onTap: () {
+              _openScreen(
+                context,
+
+                AccountSettingsScreen(user: messagingController.currentUser),
+              );
+            },
+          ),
+
+          const Divider(height: 1),
+
+          _buildSettingsTile(
+            key: const Key('security_settings_tile'),
+
+            context: context,
+            icon: Icons.shield_outlined,
+            title: 'Security',
+            subtitle: 'Account risk and protection',
+
+            onTap: () {
+              _openScreen(
+                context,
+
+                SecuritySettingsScreen(
+                  messagingController: messagingController,
+
+                  securityController: securityController,
+                ),
+              );
+            },
+          ),
+
+          const Divider(height: 1),
+
+          _buildSettingsTile(
+            key: const Key('notification_settings_tile'),
+
+            context: context,
+            icon: Icons.notifications_outlined,
+            title: 'Notifications',
+            subtitle: 'Notification preferences',
+
+            onTap: () {
+              _openScreen(context, const NotificationSettingsScreen());
+            },
+          ),
+
+          const Divider(height: 1),
+
+          _buildSettingsTile(
+            key: const Key('privacy_settings_tile'),
+
+            context: context,
+            icon: Icons.lock_outline,
+            title: 'Privacy',
+            subtitle: 'Data and privacy information',
+
+            onTap: () {
+              _openScreen(context, const PrivacySettingsScreen());
+            },
+          ),
+
+          const Divider(height: 1),
+
+          _buildSettingsTile(
+            key: const Key('appearance_settings_tile'),
+
+            context: context,
+            icon: Icons.palette_outlined,
+            title: 'Appearance',
+            subtitle: 'Theme and display settings',
+
+            onTap: () {
+              _showAppearancePlaceholder(context);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ==========================================
+  // SUPPORT AND INFORMATION
+  // ==========================================
+
+  Widget _buildSupport(BuildContext context) {
+    return Card(
+      margin: EdgeInsets.zero,
+
+      child: Column(
+        children: [
+          _buildSettingsTile(
+            key: const Key('help_settings_tile'),
+
+            context: context,
+            icon: Icons.help_outline,
+            title: 'Help & Support',
+            subtitle: 'Security and usage guidance',
+
+            onTap: () {
+              _openScreen(context, const HelpSupportScreen());
+            },
+          ),
+
+          const Divider(height: 1),
+
+          _buildSettingsTile(
+            key: const Key('about_settings_tile'),
+
+            context: context,
+            icon: Icons.info_outline,
+            title: 'About',
+            subtitle: 'Application information',
+
+            onTap: () {
+              _openScreen(context, const AboutSettingsScreen());
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ==========================================
+  // DEVELOPER OPTIONS
+  // ==========================================
+
+  Widget _buildDeveloperOptions(BuildContext context) {
+    return Card(
+      margin: EdgeInsets.zero,
+
+      child: _buildSettingsTile(
+        key: const Key('developer_options_tile'),
+
+        context: context,
+        icon: Icons.code,
+        title: 'Developer Options',
+        subtitle: 'Research simulation tools',
+
+        onTap: () {
+          _openDeveloperOptions(context);
+        },
+      ),
+    );
+  }
+
+  // ==========================================
+  // MAIN SETTINGS SCREEN
+  // ==========================================
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
     return ListView(
-      padding: const EdgeInsets.symmetric(vertical: AppConstants.spacingMd),
+      key: const Key('settings_list'),
+
+      padding: const EdgeInsets.all(AppConstants.screenPadding),
 
       children: [
-        Padding(
-          padding: const EdgeInsets.all(AppConstants.screenPadding),
-
-          child: Row(
-            children: [
-              const ProfileAvatar(
-                name: 'Demo User',
-                size: AppConstants.avatarLg,
-              ),
-
-              const SizedBox(width: AppConstants.spacingMd),
-
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-
-                  children: [
-                    Text('Demo User', style: theme.textTheme.titleLarge),
-
-                    const SizedBox(height: AppConstants.spacingXs),
-
-                    Text('demo@example.com', style: theme.textTheme.bodyMedium),
-
-                    const SizedBox(height: AppConstants.spacingXs),
-
-                    Text('Prototype account', style: theme.textTheme.bodySmall),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        const Divider(),
-
-        _settingsTile(
-          context,
-          icon: Icons.person_outline,
-          title: 'Account',
-          subtitle: 'Profile and account information',
-        ),
-
-        _settingsTile(
-          context,
-          icon: Icons.security_outlined,
-          title: 'Security',
-          subtitle: 'Account protection and risk alerts',
-        ),
-
-        _settingsTile(
-          context,
-          icon: Icons.notifications_outlined,
-          title: 'Notifications',
-          subtitle: 'Message and security notifications',
-        ),
-
-        _settingsTile(
-          context,
-          icon: Icons.lock_outline,
-          title: 'Privacy',
-          subtitle: 'Privacy preferences',
-        ),
-
-        _settingsTile(
-          context,
-          icon: Icons.palette_outlined,
-          title: 'Appearance',
-          subtitle: 'Application theme and display',
-        ),
-
-        _settingsTile(
-          context,
-          icon: Icons.help_outline,
-          title: 'Help & Support',
-          subtitle: 'Guidance and frequently asked questions',
-        ),
-
-        _settingsTile(
-          context,
-          icon: Icons.info_outline,
-          title: 'About',
-          subtitle: 'Application and project information',
-        ),
-
-        const Divider(),
-
-        _settingsTile(
-          context,
-          icon: Icons.science_outlined,
-          title: 'Developer Options',
-          subtitle: 'Simulated scenarios and prototype testing',
-        ),
+        _buildProfile(context),
 
         const SizedBox(height: AppConstants.spacingLg),
 
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppConstants.screenPadding,
-          ),
+        _buildSectionTitle(context, 'Preferences'),
 
-          child: CustomButton(
-            label: 'Log Out',
-            type: CustomButtonType.destructive,
-            icon: Icons.logout,
+        _buildPreferences(context),
 
-            onPressed: () {
-              _confirmLogout(context);
-            },
-          ),
+        const SizedBox(height: AppConstants.spacingLg),
+
+        _buildSectionTitle(context, 'Support and information'),
+
+        _buildSupport(context),
+
+        if (kDebugMode) ...[
+          const SizedBox(height: AppConstants.spacingLg),
+
+          _buildSectionTitle(context, 'Development'),
+
+          _buildDeveloperOptions(context),
+        ],
+
+        const SizedBox(height: AppConstants.spacingLg),
+
+        CustomButton(
+          label: 'Log Out',
+          type: CustomButtonType.destructive,
+          icon: Icons.logout,
+
+          onPressed: () {
+            _confirmLogout(context);
+          },
         ),
 
         const SizedBox(height: AppConstants.spacingLg),
 
         Text(
-          '${AppConstants.appName} v${AppConstants.appVersion}',
+          AppConstants.appName,
+
           textAlign: TextAlign.center,
+
+          style: theme.textTheme.titleSmall,
+        ),
+
+        const SizedBox(height: AppConstants.spacingXs),
+
+        Text(
+          'Version ${AppConstants.appVersion}',
+
+          textAlign: TextAlign.center,
+
           style: theme.textTheme.bodySmall,
         ),
 
         const SizedBox(height: AppConstants.spacingXs),
 
         Text(
-          'SENTRY integration planned',
+          'SENTRY research prototype',
+
           textAlign: TextAlign.center,
+
           style: theme.textTheme.bodySmall,
         ),
-
-        const SizedBox(height: AppConstants.spacingLg),
       ],
     );
   }

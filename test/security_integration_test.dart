@@ -1,4 +1,3 @@
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -21,34 +20,21 @@ import 'package:project_sentry_mobile_app/widgets/security/risk_status_indicator
 // TEST HELPERS
 // ==========================================
 
-Future<void> launchSecurityApp(
-  WidgetTester tester,
-) async {
+Future<void> launchSecurityApp(WidgetTester tester) async {
   await tester.pumpWidget(
-    MaterialApp(
-      home: const MainNavigation(),
-      routes: AppRoutes.routes,
-    ),
+    MaterialApp(home: const MainNavigation(), routes: AppRoutes.routes),
   );
 
   await tester.pumpAndSettle();
 }
 
-Finder conversationTile(
-  String conversationId,
-) {
-  return find.byKey(
-    ValueKey(conversationId),
-  );
+Finder conversationTile(String conversationId) {
+  return find.byKey(ValueKey(conversationId));
 }
 
 Finder conversationListScrollable() {
   return find.descendant(
-    of: find.byKey(
-      const PageStorageKey(
-        'conversation_list',
-      ),
-    ),
+    of: find.byKey(const PageStorageKey('conversation_list')),
     matching: find.byType(Scrollable),
   );
 }
@@ -57,9 +43,7 @@ Future<void> revealConversation(
   WidgetTester tester,
   String conversationId,
 ) async {
-  final tile = conversationTile(
-    conversationId,
-  );
+  final tile = conversationTile(conversationId);
 
   await tester.scrollUntilVisible(
     tile,
@@ -76,14 +60,9 @@ Future<void> openConversation(
   WidgetTester tester,
   String conversationId,
 ) async {
-  await revealConversation(
-    tester,
-    conversationId,
-  );
+  await revealConversation(tester, conversationId);
 
-  await tester.tap(
-    conversationTile(conversationId),
-  );
+  await tester.tap(conversationTile(conversationId));
 
   await tester.pumpAndSettle();
 }
@@ -107,16 +86,10 @@ Future<void> launchDirectChat(
   await tester.pumpAndSettle();
 }
 
-Future<void> openRiskDetails(
-  WidgetTester tester,
-) async {
-  final detailsButton = find.byKey(
-    const Key('view_risk_details_button'),
-  );
+Future<void> openRiskDetails(WidgetTester tester) async {
+  final detailsButton = find.byKey(const Key('view_risk_details_button'));
 
-  await tester.ensureVisible(
-    detailsButton,
-  );
+  await tester.ensureVisible(detailsButton);
 
   await tester.tap(detailsButton);
 
@@ -128,477 +101,286 @@ Future<void> openRiskDetails(
 // ==========================================
 
 void main() {
-  final banner = find.byKey(
-    const Key('security_warning_banner'),
-  );
+  final banner = find.byKey(const Key('security_warning_banner'));
 
   group('Security integration', () {
     // ======================================
     // TEST 01
     // ======================================
 
-    testWidgets(
-      'Normal conversation has no warning',
-      (tester) async {
-        await launchSecurityApp(tester);
+    testWidgets('Normal conversation has no warning', (tester) async {
+      await launchSecurityApp(tester);
 
-        await openConversation(
-          tester,
-          'conv_001',
-        );
+      await openConversation(tester, 'conv_001');
 
-        expect(
-          find.byType(ChatScreen),
-          findsOneWidget,
-        );
+      expect(find.byType(ChatScreen), findsOneWidget);
 
-        expect(
-          banner,
-          findsNothing,
-        );
-      },
-    );
+      expect(banner, findsNothing);
+    });
 
     // ======================================
     // TEST 02
     // ======================================
 
-    testWidgets(
-      'Daniel conversation displays medium warning',
-      (tester) async {
-        await launchSecurityApp(tester);
+    testWidgets('Daniel conversation displays medium warning', (tester) async {
+      await launchSecurityApp(tester);
 
-        await openConversation(
-          tester,
-          'conv_002',
-        );
+      await openConversation(tester, 'conv_002');
 
-        expect(
-          banner,
-          findsOneWidget,
-        );
+      expect(banner, findsOneWidget);
 
-        expect(
-          find.text(
-            'MEDIUM — Unusual activity',
-          ),
-          findsOneWidget,
-        );
-      },
-    );
+      expect(find.text('MEDIUM — Unusual activity'), findsOneWidget);
+    });
 
     // ======================================
     // TEST 03
     // ======================================
 
-    testWidgets(
-      'Farah conversation displays high warning',
-      (tester) async {
-        await launchSecurityApp(tester);
+    testWidgets('Farah conversation displays high warning', (tester) async {
+      await launchSecurityApp(tester);
 
-        await openConversation(
-          tester,
-          'conv_003',
-        );
+      await openConversation(tester, 'conv_003');
 
-        expect(
-          banner,
-          findsOneWidget,
-        );
+      expect(banner, findsOneWidget);
 
-        expect(
-          find.text(
-            'HIGH — Potential account compromise',
-          ),
-          findsOneWidget,
-        );
-      },
-    );
+      expect(find.text('HIGH — Potential account compromise'), findsOneWidget);
+    });
 
     // ======================================
     // TEST 04
     // ======================================
 
-    testWidgets(
-      'Conversation list displays medium risk',
-      (tester) async {
-        await launchSecurityApp(tester);
+    testWidgets('Conversation list displays medium risk', (tester) async {
+      await launchSecurityApp(tester);
 
-        await revealConversation(
-          tester,
-          'conv_002',
-        );
+      await revealConversation(tester, 'conv_002');
 
-        final tile = conversationTile(
-          'conv_002',
-        );
+      final tile = conversationTile('conv_002');
 
-        expect(
-          find.descendant(
-            of: tile,
-            matching: find.byType(
-              RiskStatusIndicator,
-            ),
-          ),
-          findsOneWidget,
-        );
+      expect(
+        find.descendant(of: tile, matching: find.byType(RiskStatusIndicator)),
+        findsOneWidget,
+      );
 
-        expect(
-          find.descendant(
-            of: tile,
-            matching: find.text('MEDIUM'),
-          ),
-          findsOneWidget,
-        );
-      },
-    );
+      expect(
+        find.descendant(of: tile, matching: find.text('MEDIUM')),
+        findsOneWidget,
+      );
+    });
 
     // ======================================
     // TEST 05
     // ======================================
 
-    testWidgets(
-      'Conversation list displays high risk',
-      (tester) async {
-        await launchSecurityApp(tester);
+    testWidgets('Conversation list displays high risk', (tester) async {
+      await launchSecurityApp(tester);
 
-        await revealConversation(
-          tester,
-          'conv_003',
-        );
+      await revealConversation(tester, 'conv_003');
 
-        final tile = conversationTile(
-          'conv_003',
-        );
+      final tile = conversationTile('conv_003');
 
-        expect(
-          find.descendant(
-            of: tile,
-            matching: find.text('HIGH'),
-          ),
-          findsOneWidget,
-        );
-      },
-    );
+      expect(
+        find.descendant(of: tile, matching: find.text('HIGH')),
+        findsOneWidget,
+      );
+    });
 
     // ======================================
     // TEST 06
     // ======================================
 
-    testWidgets(
-      'Normal conversation has no risk indicator',
-      (tester) async {
-        await launchSecurityApp(tester);
+    testWidgets('Normal conversation has no risk indicator', (tester) async {
+      await launchSecurityApp(tester);
 
-        await revealConversation(
-          tester,
-          'conv_001',
-        );
+      await revealConversation(tester, 'conv_001');
 
-        final tile = conversationTile(
-          'conv_001',
-        );
+      final tile = conversationTile('conv_001');
 
-        expect(
-          find.descendant(
-            of: tile,
-            matching: find.byType(
-              RiskStatusIndicator,
-            ),
-          ),
-          findsNothing,
-        );
-      },
-    );
+      expect(
+        find.descendant(of: tile, matching: find.byType(RiskStatusIndicator)),
+        findsNothing,
+      );
+    });
 
     // ======================================
     // TEST 07
     // ======================================
 
-    testWidgets(
-      'Warning opens account-specific risk details',
-      (tester) async {
-        await launchSecurityApp(tester);
+    testWidgets('Warning opens account-specific risk details', (tester) async {
+      await launchSecurityApp(tester);
 
-        await openConversation(
-          tester,
-          'conv_003',
-        );
+      await openConversation(tester, 'conv_003');
 
-        await openRiskDetails(tester);
+      await openRiskDetails(tester);
 
-        expect(
-          find.byType(RiskDetailsScreen),
-          findsOneWidget,
-        );
+      expect(find.byType(RiskDetailsScreen), findsOneWidget);
 
-        expect(
-          find.text('Farah Mahmood'),
-          findsOneWidget,
-        );
+      expect(find.text('Farah Mahmood'), findsOneWidget);
 
-        expect(
-          find.text('HIGH'),
-          findsOneWidget,
-        );
+      expect(find.text('HIGH'), findsOneWidget);
 
-        final details =
-            tester.widget<RiskDetailsScreen>(
-          find.byType(RiskDetailsScreen),
-        );
+      final details = tester.widget<RiskDetailsScreen>(
+        find.byType(RiskDetailsScreen),
+      );
 
-        expect(
-          details.assessment.userId,
-          'user_004',
-        );
+      expect(details.assessment.userId, 'user_004');
 
-        expect(
-          details.assessment.level,
-          RiskLevel.high,
-        );
-      },
-    );
+      expect(details.assessment.level, RiskLevel.high);
+    });
 
     // ======================================
     // TEST 08
     // ======================================
 
-    testWidgets(
-      'Warning persists after returning from details',
-      (tester) async {
-        await launchSecurityApp(tester);
+    testWidgets('Warning persists after returning from details', (
+      tester,
+    ) async {
+      await launchSecurityApp(tester);
 
-        await openConversation(
-          tester,
-          'conv_003',
-        );
+      await openConversation(tester, 'conv_003');
 
-        await openRiskDetails(tester);
+      await openRiskDetails(tester);
 
-        await tester.pageBack();
+      await tester.pageBack();
 
-        await tester.pumpAndSettle();
+      await tester.pumpAndSettle();
 
-        expect(
-          find.byType(ChatScreen),
-          findsOneWidget,
-        );
+      expect(find.byType(ChatScreen), findsOneWidget);
 
-        expect(
-          banner,
-          findsOneWidget,
-        );
-      },
-    );
+      expect(banner, findsOneWidget);
+    });
 
     // ======================================
     // TEST 09
     // ======================================
 
-    testWidgets(
-      'High risk does not disable local messaging',
-      (tester) async {
-        await launchSecurityApp(tester);
+    testWidgets('High risk does not disable local messaging', (tester) async {
+      await launchSecurityApp(tester);
 
-        await openConversation(
-          tester,
-          'conv_003',
-        );
+      await openConversation(tester, 'conv_003');
 
-        final composer = find.descendant(
-          of: find.byType(MessageInputBar),
-          matching: find.byType(TextField),
-        );
+      final composer = find.descendant(
+        of: find.byType(MessageInputBar),
+        matching: find.byType(TextField),
+      );
 
-        await tester.enterText(
-          composer,
-          'I will verify your identity first.',
-        );
+      await tester.enterText(composer, 'I will verify your identity first.');
 
-        await tester.pump();
+      await tester.pump();
 
-        await tester.tap(
-          find.byKey(
-            const Key(
-              'send_message_button',
-            ),
-          ),
-        );
+      await tester.tap(find.byKey(const Key('send_message_button')));
 
-        await tester.pumpAndSettle();
+      await tester.pumpAndSettle();
 
-        expect(
-          find.text(
-            'I will verify your identity first.',
-          ),
-          findsOneWidget,
-        );
+      expect(find.text('I will verify your identity first.'), findsOneWidget);
 
-        expect(
-          banner,
-          findsOneWidget,
-        );
+      expect(banner, findsOneWidget);
 
-        final field = tester.widget<TextField>(
-          composer,
-        );
+      final field = tester.widget<TextField>(composer);
 
-        expect(
-          field.controller!.text,
-          isEmpty,
-        );
-      },
-    );
+      expect(field.controller!.text, isEmpty);
+    });
 
     // ======================================
     // TEST 10
     // ======================================
 
-    testWidgets(
-      'Open conversation reacts to risk escalation',
-      (tester) async {
-        final messaging = MessagingController();
+    testWidgets('Open conversation reacts to risk escalation', (tester) async {
+      final messaging = MessagingController();
 
-        final security = SecurityController();
+      final security = SecurityController();
 
-        addTearDown(messaging.dispose);
-        addTearDown(security.dispose);
+      addTearDown(messaging.dispose);
+      addTearDown(security.dispose);
 
-        await launchDirectChat(
-          tester,
-          messagingController: messaging,
-          securityController: security,
-        );
+      await launchDirectChat(
+        tester,
+        messagingController: messaging,
+        securityController: security,
+      );
 
-        expect(
-          banner,
-          findsNothing,
-        );
+      expect(banner, findsNothing);
 
-        final accepted = security.simulateRisk(
-          userId: 'user_002',
-          level: RiskLevel.high,
-        );
+      final accepted = security.simulateRisk(
+        userId: 'user_002',
+        level: RiskLevel.high,
+      );
 
-        expect(accepted, isTrue);
+      expect(accepted, isTrue);
 
-        await tester.pumpAndSettle();
+      await tester.pumpAndSettle();
 
-        expect(
-          banner,
-          findsOneWidget,
-        );
+      expect(banner, findsOneWidget);
 
-        expect(
-          find.text(
-            'HIGH — Potential account compromise',
-          ),
-          findsOneWidget,
-        );
+      expect(find.text('HIGH — Potential account compromise'), findsOneWidget);
 
-        await tester.pumpWidget(
-          const SizedBox.shrink(),
-        );
-      },
-    );
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
 
     // ======================================
     // TEST 11
     // ======================================
 
-    testWidgets(
-      'Low reassessment removes elevated warning',
-      (tester) async {
-        final messaging = MessagingController();
+    testWidgets('Low reassessment removes elevated warning', (tester) async {
+      final messaging = MessagingController();
 
-        final security = SecurityController();
+      final security = SecurityController();
 
-        addTearDown(messaging.dispose);
-        addTearDown(security.dispose);
+      addTearDown(messaging.dispose);
+      addTearDown(security.dispose);
 
-        await launchDirectChat(
-          tester,
-          messagingController: messaging,
-          securityController: security,
-          conversationId: 'conv_003',
-        );
+      await launchDirectChat(
+        tester,
+        messagingController: messaging,
+        securityController: security,
+        conversationId: 'conv_003',
+      );
 
-        expect(
-          banner,
-          findsOneWidget,
-        );
+      expect(banner, findsOneWidget);
 
-        final accepted = security.simulateRisk(
-          userId: 'user_004',
-          level: RiskLevel.low,
-        );
+      final accepted = security.simulateRisk(
+        userId: 'user_004',
+        level: RiskLevel.low,
+      );
 
-        expect(accepted, isTrue);
+      expect(accepted, isTrue);
 
-        await tester.pumpAndSettle();
+      await tester.pumpAndSettle();
 
-        expect(
-          banner,
-          findsNothing,
-        );
+      expect(banner, findsNothing);
 
-        expect(
-          find.byType(MessageInputBar),
-          findsOneWidget,
-        );
+      expect(find.byType(MessageInputBar), findsOneWidget);
 
-        await tester.pumpWidget(
-          const SizedBox.shrink(),
-        );
-      },
-    );
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
 
     // ======================================
     // TEST 12
     // ======================================
 
-    testWidgets(
-      'Unavailable assessment is not labelled low',
-      (tester) async {
-        final messaging = MessagingController();
+    testWidgets('Unavailable assessment is not labelled low', (tester) async {
+      final messaging = MessagingController();
 
-        final security = SecurityController(
-          loadMockData: false,
-        );
+      final security = SecurityController(loadMockData: false);
 
-        addTearDown(messaging.dispose);
-        addTearDown(security.dispose);
+      addTearDown(messaging.dispose);
+      addTearDown(security.dispose);
 
-        await launchDirectChat(
-          tester,
-          messagingController: messaging,
-          securityController: security,
-        );
+      await launchDirectChat(
+        tester,
+        messagingController: messaging,
+        securityController: security,
+      );
 
-        expect(
-          banner,
-          findsNothing,
-        );
+      expect(banner, findsNothing);
 
-        expect(
-          find.text('LOW'),
-          findsNothing,
-        );
+      expect(find.text('LOW'), findsNothing);
 
-        expect(
-          find.byType(MessageInputBar),
-          findsOneWidget,
-        );
+      expect(find.byType(MessageInputBar), findsOneWidget);
 
-        expect(
-          security.getRiskLevel('user_002'),
-          isNull,
-        );
+      expect(security.getRiskLevel('user_002'), isNull);
 
-        await tester.pumpWidget(
-          const SizedBox.shrink(),
-        );
-      },
-    );
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
   });
 }
