@@ -7,12 +7,14 @@ import '../../navigation/app_routes.dart';
 
 import '../../providers/messaging_controller.dart';
 import '../../providers/security_controller.dart';
+import '../../providers/preferences_controller.dart';
 
 import '../../widgets/common/profile_avatar.dart';
 import '../../widgets/common/custom_button.dart';
 
 import 'developer_options_screen.dart';
 import 'settings_detail_screens.dart';
+import 'preference_screens.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
@@ -25,40 +27,12 @@ class SettingsScreen extends StatelessWidget {
   final SecurityController securityController;
 
   // ==========================================
-  // SETTINGS NAVIGATION
+  // SCREEN NAVIGATION
   // ==========================================
 
   void _openScreen(BuildContext context, Widget screen) {
     Navigator.of(context)
         .push<void>(MaterialPageRoute<void>(builder: (_) => screen));
-  }
-
-  void _openDeveloperOptions(BuildContext context) {
-    if (!kDebugMode) {
-      return;
-    }
-
-    _openScreen(
-      context,
-
-      DeveloperOptionsScreen(
-        messagingController: messagingController,
-        securityController: securityController,
-      ),
-    );
-  }
-
-  void _showAppearancePlaceholder(BuildContext context) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Appearance controls will be '
-          'implemented in the next stage.',
-        ),
-      ),
-    );
   }
 
   // ==========================================
@@ -141,7 +115,7 @@ class SettingsScreen extends StatelessWidget {
 
                   const SizedBox(height: AppConstants.spacingXs),
 
-                  Text(user.email, style: theme.textTheme.bodyMedium),
+                  Text(user.email),
 
                   const SizedBox(height: AppConstants.spacingXs),
 
@@ -195,6 +169,10 @@ class SettingsScreen extends StatelessWidget {
   // ==========================================
 
   Widget _buildPreferences(BuildContext context) {
+    final preferences = PreferencesScope.maybeOf(context);
+
+    final themeLabel = preferences?.themeLabel ?? 'System';
+
     return Card(
       margin: EdgeInsets.zero,
 
@@ -278,10 +256,10 @@ class SettingsScreen extends StatelessWidget {
             context: context,
             icon: Icons.palette_outlined,
             title: 'Appearance',
-            subtitle: 'Theme and display settings',
+            subtitle: '$themeLabel theme',
 
             onTap: () {
-              _showAppearancePlaceholder(context);
+              _openScreen(context, const AppearanceSettingsScreen());
             },
           ),
         ],
@@ -348,7 +326,19 @@ class SettingsScreen extends StatelessWidget {
         subtitle: 'Research simulation tools',
 
         onTap: () {
-          _openDeveloperOptions(context);
+          if (!kDebugMode) {
+            return;
+          }
+
+          _openScreen(
+            context,
+
+            DeveloperOptionsScreen(
+              messagingController: messagingController,
+
+              securityController: securityController,
+            ),
+          );
         },
       ),
     );

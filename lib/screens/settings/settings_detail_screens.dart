@@ -15,6 +15,8 @@ import '../../widgets/security/risk_status_indicator.dart';
 
 import '../security/risk_details_screen.dart';
 
+import 'preference_screens.dart';
+
 // ==========================================
 // REUSABLE SETTINGS PAGE
 // ==========================================
@@ -501,36 +503,38 @@ class NotificationSettingsScreen extends StatelessWidget {
 
       children: [
         SettingsInfoCard(
-          title: 'Message notifications',
+          title: 'Notification preferences',
 
           description:
-              'Real-time push notifications are not '
-              'available in the current local prototype.',
+              'Configure your local preferences '
+              'for future message notifications.',
 
           icon: Icons.notifications_outlined,
         ),
+
+        NotificationPreferencesPanel(),
 
         SettingsInfoCard(
           title: 'Security warnings',
 
           description:
-              'Elevated account risk warnings are '
-              'currently displayed inside the application. '
-              'They do not require push notifications.',
+              'Recipient-facing account risk warnings '
+              'remain available independently of '
+              'ordinary notification preferences.',
 
-          icon: Icons.warning_amber_rounded,
+          icon: Icons.shield_outlined,
         ),
 
         SettingsInfoCard(
-          title: 'Notification preferences',
+          title: 'Prototype limitation',
 
           description:
-              'Local preference controls will be '
-              'introduced in the next settings stage. '
-              'Actual notification delivery requires '
-              'backend integration.',
+              'Actual push notifications and sound '
+              'delivery are not implemented yet. '
+              'These controls currently update '
+              'local preference state only.',
 
-          icon: Icons.settings_outlined,
+          icon: Icons.info_outline,
         ),
       ],
     );

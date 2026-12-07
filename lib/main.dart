@@ -4,29 +4,67 @@ import 'core/constants/app_constants.dart';
 import 'core/theme/app_theme.dart';
 
 import 'navigation/app_routes.dart';
+
+import 'providers/preferences_controller.dart';
+
 import 'screens/auth/splash_screen.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+
   runApp(const MyApp());
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
 
   @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  late final PreferencesController _preferencesController;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _preferencesController = PreferencesController();
+  }
+
+  @override
+  void dispose() {
+    _preferencesController.dispose();
+
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: AppConstants.appName,
+    return PreferencesScope(
+      controller: _preferencesController,
 
-      debugShowCheckedModeBanner: false,
+      child: ListenableBuilder(
+        listenable: _preferencesController,
 
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.system,
+        builder: (context, child) {
+          return MaterialApp(
+            title: AppConstants.appName,
 
-      home: const SplashScreen(),
+            debugShowCheckedModeBanner: false,
 
-      routes: AppRoutes.routes,
+            theme: AppTheme.light,
+
+            darkTheme: AppTheme.dark,
+
+            themeMode: _preferencesController.themeMode,
+
+            home: const SplashScreen(),
+
+            routes: AppRoutes.routes,
+          );
+        },
+      ),
     );
   }
 }
