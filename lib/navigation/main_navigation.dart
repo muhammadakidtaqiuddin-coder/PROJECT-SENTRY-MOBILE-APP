@@ -1,8 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/conversation_model.dart';
+import '../models/user_model.dart';
+
+import '../providers/messaging_controller.dart';
+import '../providers/security_controller.dart';
+
 import '../screens/chats/chats_screen.dart';
+import '../screens/chats/chat_screen.dart';
 import '../screens/contacts/contacts_screen.dart';
 import '../screens/settings/settings_screen.dart';
+
+import '../widgets/chats/unread_badge.dart';
 
 class MainNavigation extends StatefulWidget {
   const MainNavigation({super.key});
@@ -14,25 +23,57 @@ class MainNavigation extends StatefulWidget {
 class _MainNavigationState extends State<MainNavigation> {
   int _selectedIndex = 0;
 
+  late final MessagingController _messagingController;
+
+  late final SecurityController _securityController;
+
   late final List<Widget> _screens;
 
   static const List<String> _titles = ['Chats', 'Contacts', 'Settings'];
+
+  // ==========================================
+  // INITIALIZATION
+  // ==========================================
 
   @override
   void initState() {
     super.initState();
 
-    _screens = [
-      ChatsScreen(onNewChat: _openContacts),
+    _messagingController = MessagingController();
 
-      const ContactsScreen(),
+    _securityController = SecurityController();
+
+    _screens = [
+      ChatsScreen(
+        controller: _messagingController,
+
+        securityController: _securityController,
+
+        onOpenConversation: _openConversation,
+
+        onNewChat: _openContacts,
+      ),
+
+      ContactsScreen(
+        controller: _messagingController,
+
+        onContactSelected: _openContact,
+      ),
 
       const SettingsScreen(),
     ];
   }
 
+  // ==========================================
+  // TAB NAVIGATION
+  // ==========================================
+
   void _selectTab(int index) {
-    if (_selectedIndex == index) return;
+    if (_selectedIndex == index) {
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
 
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
 
@@ -45,73 +86,102 @@ class _MainNavigationState extends State<MainNavigation> {
     _selectTab(1);
   }
 
-  void _showSearchPreview() {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('Search functionality is planned for Phase 2.5.'),
+  // ==========================================
+  // CONTACT SELECTION
+  // ==========================================
+
+  void _openContact(UserModel contact) {
+    final conversation = _messagingController.startConversation(contact.id);
+
+    // Return to Chats when the conversation
+    // screen is closed.
+    _selectTab(0);
+
+    _openConversation(conversation);
+  }
+
+  // ==========================================
+  // OPEN INDIVIDUAL CONVERSATION
+  // ==========================================
+
+  void _openConversation(ConversationModel conversation) {
+    FocusScope.of(context).unfocus();
+
+    _messagingController.markConversationAsRead(conversation.id);
+
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ChatScreen(
+          controller: _messagingController,
+
+          securityController: _securityController,
+
+          conversationId: conversation.id,
         ),
-      );
+      ),
+    );
   }
 
-  void _showAddContactPreview() {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('Contact management is planned for Phase 2.5.'),
-        ),
-      );
-  }
+  // ==========================================
+  // CHAT NAVIGATION ICON
+  // ==========================================
 
-  List<Widget> _buildAppBarActions() {
-    switch (_selectedIndex) {
-      case 0:
-        return [
-          IconButton(
-            tooltip: 'Search conversations',
-            icon: const Icon(Icons.search),
-            onPressed: _showSearchPreview,
+  Widget _buildChatsIcon(bool selected) {
+    final unreadCount = _messagingController.totalUnreadCount;
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Icon(selected ? Icons.chat_bubble : Icons.chat_bubble_outline),
+
+        if (unreadCount > 0)
+          Positioned(
+            top: -10,
+            right: -16,
+            child: UnreadBadge(count: unreadCount),
           ),
-        ];
-
-      case 1:
-        return [
-          IconButton(
-            tooltip: 'Search contacts',
-            icon: const Icon(Icons.search),
-            onPressed: _showSearchPreview,
-          ),
-        ];
-
-      default:
-        return [];
-    }
+      ],
+    );
   }
+
+  // ==========================================
+  // FLOATING ACTION BUTTON
+  // ==========================================
 
   Widget? _buildFloatingActionButton() {
-    switch (_selectedIndex) {
-      case 0:
-        return FloatingActionButton(
-          heroTag: 'new_chat_fab',
-          tooltip: 'New conversation',
-          onPressed: _openContacts,
-          child: const Icon(Icons.edit_outlined),
-        );
-
-      case 1:
-        return FloatingActionButton(
-          heroTag: 'add_contact_fab',
-          tooltip: 'Add new contact',
-          onPressed: _showAddContactPreview,
-          child: const Icon(Icons.person_add_outlined),
-        );
-
-      default:
-        return null;
+    if (_selectedIndex != 0) {
+      return null;
     }
+
+    return FloatingActionButton(
+      key: const Key('new_conversation_fab'),
+
+      heroTag: 'new_chat_fab',
+
+      tooltip: 'New conversation',
+
+      onPressed: _openContacts,
+
+      child: const Icon(Icons.edit_outlined),
+    );
   }
+
+  // ==========================================
+  // CONTROLLER LIFECYCLE
+  // ==========================================
+
+  @override
+  void dispose() {
+    _messagingController.dispose();
+
+    _securityController.dispose();
+
+    super.dispose();
+  }
+
+  // ==========================================
+  // MAIN NAVIGATION SCREEN
+  // ==========================================
 
   @override
   Widget build(BuildContext context) {
@@ -120,13 +190,10 @@ class _MainNavigationState extends State<MainNavigation> {
         automaticallyImplyLeading: false,
 
         title: Text(_titles[_selectedIndex]),
-
-        actions: _buildAppBarActions(),
       ),
 
       body: SafeArea(
         top: false,
-
         bottom: false,
 
         child: IndexedStack(index: _selectedIndex, children: _screens),
@@ -134,36 +201,42 @@ class _MainNavigationState extends State<MainNavigation> {
 
       floatingActionButton: _buildFloatingActionButton(),
 
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
+      bottomNavigationBar: ListenableBuilder(
+        listenable: _messagingController,
 
-        onDestinationSelected: _selectTab,
+        builder: (context, child) {
+          return NavigationBar(
+            selectedIndex: _selectedIndex,
 
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.chat_bubble_outline),
+            onDestinationSelected: _selectTab,
 
-            selectedIcon: Icon(Icons.chat_bubble),
+            destinations: [
+              NavigationDestination(
+                icon: _buildChatsIcon(false),
 
-            label: 'Chats',
-          ),
+                selectedIcon: _buildChatsIcon(true),
 
-          NavigationDestination(
-            icon: Icon(Icons.people_outline),
+                label: 'Chats',
+              ),
 
-            selectedIcon: Icon(Icons.people),
+              const NavigationDestination(
+                icon: Icon(Icons.people_outline),
 
-            label: 'Contacts',
-          ),
+                selectedIcon: Icon(Icons.people),
 
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
+                label: 'Contacts',
+              ),
 
-            selectedIcon: Icon(Icons.settings),
+              const NavigationDestination(
+                icon: Icon(Icons.settings_outlined),
 
-            label: 'Settings',
-          ),
-        ],
+                selectedIcon: Icon(Icons.settings),
+
+                label: 'Settings',
+              ),
+            ],
+          );
+        },
       ),
     );
   }

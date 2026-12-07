@@ -5,8 +5,10 @@ import '../../core/utils/date_time_utils.dart';
 
 import '../../models/conversation_model.dart';
 import '../../models/user_model.dart';
+import '../../models/risk_level.dart';
 
 import '../common/profile_avatar.dart';
+import '../security/risk_status_indicator.dart';
 
 import 'unread_badge.dart';
 
@@ -17,12 +19,14 @@ class ConversationTile extends StatelessWidget {
     required this.contact,
     required this.currentUserId,
     required this.onTap,
+    this.riskLevel,
   });
 
   final ConversationModel conversation;
   final UserModel contact;
   final String currentUserId;
   final VoidCallback onTap;
+  final RiskLevel? riskLevel;
 
   String get _messagePreview {
     final message = conversation.lastMessage;
@@ -45,15 +49,15 @@ class ConversationTile extends StatelessWidget {
 
     final hasUnread = conversation.unreadCount > 0;
 
+    final hasWarning = riskLevel?.requiresWarning ?? false;
+
     return InkWell(
       onTap: onTap,
-
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppConstants.spacingMd,
           vertical: AppConstants.spacingMd,
         ),
-
         child: Row(
           children: [
             ProfileAvatar(
@@ -70,17 +74,21 @@ class ConversationTile extends StatelessWidget {
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-
                 children: [
                   Text(
                     contact.displayName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: hasUnread ? FontWeight.w700 : FontWeight.w600,
                     ),
                   ),
+
+                  if (hasWarning) ...[
+                    const SizedBox(height: AppConstants.spacingXs),
+
+                    RiskStatusIndicator(level: riskLevel),
+                  ],
 
                   const SizedBox(height: AppConstants.spacingXs),
 
@@ -88,7 +96,6 @@ class ConversationTile extends StatelessWidget {
                     _messagePreview,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                       fontWeight: hasUnread
@@ -104,18 +111,15 @@ class ConversationTile extends StatelessWidget {
 
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
-
               children: [
                 Text(
                   DateTimeUtils.formatConversationTime(
                     conversation.lastMessageAt,
                   ),
-
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: hasUnread
                         ? colorScheme.primary
                         : colorScheme.onSurfaceVariant,
-
                     fontWeight: hasUnread ? FontWeight.w600 : FontWeight.normal,
                   ),
                 ),
