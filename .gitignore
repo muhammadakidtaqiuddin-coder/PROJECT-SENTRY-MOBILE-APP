@@ -46,3 +46,16 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Backend credentials
+.env
+.env.*
+!.env.example
+serviceAccountKey.json
+*firebase-adminsdk*.json
+*service-account*.json
+
+# Firebase local development files
+.firebase/
+firebase-export/
+firebase-debug.log*

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "834969568304",
+    "project_id": "project-sentry-dev",
+    "storage_bucket": "project-sentry-dev.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:834969568304:android:4ac1bb03d3472354dc99f5",
+        "android_client_info": {
+          "package_name": "com.projectsentry.project_sentry_mobile_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC093qqYS_GLHMJ7_ux0n-63Sha2HHAVew"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
