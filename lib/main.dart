@@ -5,14 +5,17 @@ import 'core/constants/app_constants.dart';
 import 'core/theme/app_theme.dart';
 
 import 'navigation/app_routes.dart';
+import 'navigation/auth_gate.dart';
 
+import 'providers/auth_controller.dart';
+import 'providers/auth_scope.dart';
 import 'providers/preferences_controller.dart';
+
+import 'services/auth_service.dart';
 
 import 'screens/auth/splash_screen.dart';
 
 import 'firebase_options.dart';
-
-import 'package:flutter/foundation.dart';
 
 // ==========================================
 // APPLICATION ENTRY POINT
@@ -21,24 +24,14 @@ import 'package:flutter/foundation.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  const simulateFirebaseFailure = bool.fromEnvironment(
-    'SIMULATE_FIREBASE_FAILURE',
-    defaultValue: false,
-  );
-
   try {
-    // Debug-only startup failure simulation.
-    if (kDebugMode && simulateFirebaseFailure) {
-      throw StateError('Simulated Firebase initialisation failure.');
-    }
-
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
 
     debugPrint('[Firebase] Initialisation successful.');
 
-    runApp(const MyApp());
+    runApp(MyApp(authService: FirebaseAuthService()));
   } catch (error, stackTrace) {
     debugPrint('[Firebase] Initialisation failed: $error');
 
@@ -53,7 +46,9 @@ Future<void> main() async {
 // ==========================================
 
 class MyApp extends StatefulWidget {
-  const MyApp({super.key});
+  const MyApp({super.key, this.authService});
+
+  final AuthService? authService;
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -62,46 +57,86 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> {
   late final PreferencesController _preferencesController;
 
+  late final AuthController? _authController;
+
+  // ========================================
+  // CONTROLLER INITIALISATION
+  // ========================================
+
   @override
   void initState() {
     super.initState();
 
     _preferencesController = PreferencesController();
+
+    final authService = widget.authService;
+
+    _authController = authService == null
+        ? null
+        : AuthController(service: authService);
   }
+
+  // ========================================
+  // CONTROLLER DISPOSAL
+  // ========================================
 
   @override
   void dispose() {
+    _authController?.dispose();
+
     _preferencesController.dispose();
 
     super.dispose();
   }
 
+  // ========================================
+  // APPLICATION CONFIGURATION
+  // ========================================
+
+  Widget _buildMaterialApp() {
+    final hasAuthService = _authController != null;
+
+    return ListenableBuilder(
+      listenable: _preferencesController,
+
+      builder: (context, child) {
+        return MaterialApp(
+          title: AppConstants.appName,
+
+          debugShowCheckedModeBanner: false,
+
+          theme: AppTheme.light,
+
+          darkTheme: AppTheme.dark,
+
+          themeMode: _preferencesController.themeMode,
+
+          home: hasAuthService ? const AuthGate() : const SplashScreen(),
+
+          routes: hasAuthService
+              ? AppRoutes.authenticatedRoutes
+              : AppRoutes.routes,
+        );
+      },
+    );
+  }
+
+  // ========================================
+  // ROOT APPLICATION WIDGET TREE
+  // ========================================
+
   @override
   Widget build(BuildContext context) {
+    final authController = _authController;
+
+    final application = _buildMaterialApp();
+
     return PreferencesScope(
       controller: _preferencesController,
 
-      child: ListenableBuilder(
-        listenable: _preferencesController,
-
-        builder: (context, child) {
-          return MaterialApp(
-            title: AppConstants.appName,
-
-            debugShowCheckedModeBanner: false,
-
-            theme: AppTheme.light,
-
-            darkTheme: AppTheme.dark,
-
-            themeMode: _preferencesController.themeMode,
-
-            home: const SplashScreen(),
-
-            routes: AppRoutes.routes,
-          );
-        },
-      ),
+      child: authController == null
+          ? application
+          : AuthScope(controller: authController, child: application),
     );
   }
 }
