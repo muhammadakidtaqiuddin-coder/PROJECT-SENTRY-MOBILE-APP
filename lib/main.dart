@@ -6,6 +6,7 @@ import 'core/theme/app_theme.dart';
 
 import 'navigation/app_routes.dart';
 import 'navigation/auth_gate.dart';
+import 'navigation/auth_session_boundary.dart';
 
 import 'providers/auth_controller.dart';
 import 'providers/auth_scope.dart';
@@ -136,7 +137,15 @@ class _MyAppState extends State<MyApp> {
 
       child: authController == null
           ? application
-          : AuthScope(controller: authController, child: application),
+          : AuthScope(
+              controller: authController,
+
+              child: AuthSessionBoundary(
+                controller: authController,
+
+                child: application,
+              ),
+            ),
     );
   }
 }
