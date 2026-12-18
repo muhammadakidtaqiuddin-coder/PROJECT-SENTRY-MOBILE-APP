@@ -21,12 +21,20 @@ class FakeUserProfileService implements UserProfileService {
 
   bool simulateNetworkFailure = false;
 
+  // ========================================
+  // INTERNAL HELPERS
+  // ========================================
+
   ProfileResult _failure(String code) {
     return ProfileResult.failure(
       code: code,
       description: ProfileErrorMapper.getMessage(code),
     );
   }
+
+  // ========================================
+  // PROFILE RETRIEVAL
+  // ========================================
 
   @override
   Future<ProfileResult> getProfile() async {
@@ -42,6 +50,10 @@ class FakeUserProfileService implements UserProfileService {
 
     return ProfileResult.success(profile: _profiles[uid]);
   }
+
+  // ========================================
+  // PROFILE CREATION
+  // ========================================
 
   @override
   Future<ProfileResult> createProfile({required String displayName}) async {
@@ -81,6 +93,10 @@ class FakeUserProfileService implements UserProfileService {
     return result;
   }
 
+  // ========================================
+  // PROFILE UPDATE
+  // ========================================
+
   @override
   Future<ProfileResult> updateProfile({required String displayName}) async {
     final uid = currentUid;
@@ -117,28 +133,66 @@ class FakeUserProfileService implements UserProfileService {
     return result;
   }
 
+  // ========================================
+  // REAL-TIME PROFILE OBSERVATION
+  // ========================================
+
   @override
-  Stream<ProfileResult> watchProfile() async* {
+  Stream<ProfileResult> watchProfile() {
     final uid = currentUid;
 
     if (uid == null) {
-      yield _failure('unauthenticated');
-      return;
+      return Stream.value(_failure('unauthenticated'));
     }
 
-    yield await getProfile();
-
-    await for (final result in _controller.stream) {
+    return Stream<ProfileResult>.multi((controller) {
       if (currentUid != uid) {
-        yield _failure('session-changed');
+        controller.add(_failure('session-changed'));
+
+        controller.close();
+
         return;
       }
 
-      if (result.profile?.uid == uid) {
-        yield result;
+      final subscription = _controller.stream.listen(
+        (result) {
+          // Prevent data from another account being
+          // delivered through an existing subscription.
+          if (currentUid != uid) {
+            controller.add(_failure('session-changed'));
+
+            return;
+          }
+
+          if (result.profile?.uid == uid) {
+            controller.add(result);
+          }
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          controller.addError(error, stackTrace);
+        },
+        onDone: () {
+          controller.close();
+        },
+      );
+
+      // Explicit cancellation prevents the observation
+      // stream from remaining active during test cleanup.
+      controller.onCancel = subscription.cancel;
+
+      // Return the current profile state immediately
+      // after establishing the subscription.
+      if (simulateNetworkFailure) {
+        controller.add(_failure('unavailable'));
+      } else {
+        controller.add(ProfileResult.success(profile: _profiles[uid]));
       }
-    }
+    });
   }
+
+  // ========================================
+  // RESOURCE DISPOSAL
+  // ========================================
 
   Future<void> dispose() async {
     await _controller.close();
@@ -150,6 +204,10 @@ class FakeUserProfileService implements UserProfileService {
 // ==========================================
 
 void main() {
+  // ========================================
+  // PROFILE RESULT TESTS
+  // ========================================
+
   group('ProfileResult', () {
     test('Represents successful operation without profile', () {
       const result = ProfileResult.success();
@@ -190,6 +248,10 @@ void main() {
       expect(result.errorCode, 'permission-denied');
     });
   });
+
+  // ========================================
+  // PROFILE ERROR MAPPER TESTS
+  // ========================================
 
   group('ProfileErrorMapper', () {
     test('Maps unauthenticated error', () {
@@ -236,6 +298,10 @@ void main() {
     });
   });
 
+  // ========================================
+  // PROFILE SERVICE CONTRACT TESTS
+  // ========================================
+
   group('UserProfileService contract', () {
     late FakeUserProfileService service;
 
@@ -247,12 +313,20 @@ void main() {
       await service.dispose();
     });
 
+    // ======================================
+    // TEST 01
+    // ======================================
+
     test('Returns successful result for missing profile', () async {
       final result = await service.getProfile();
 
       expect(result.isSuccess, isTrue);
       expect(result.hasProfile, isFalse);
     });
+
+    // ======================================
+    // TEST 02
+    // ======================================
 
     test('Creates profile for authenticated user', () async {
       final result = await service.createProfile(displayName: 'Sentry User');
@@ -263,6 +337,10 @@ void main() {
       expect(result.profile?.displayName, 'Sentry User');
     });
 
+    // ======================================
+    // TEST 03
+    // ======================================
+
     test('Retrieves previously created profile', () async {
       await service.createProfile(displayName: 'Sentry User');
 
@@ -272,6 +350,10 @@ void main() {
       expect(result.profile?.displayName, 'Sentry User');
     });
 
+    // ======================================
+    // TEST 04
+    // ======================================
+
     test('Normalises display name before creation', () async {
       final result = await service.createProfile(
         displayName: '  Sentry User  ',
@@ -280,12 +362,20 @@ void main() {
       expect(result.profile?.displayName, 'Sentry User');
     });
 
+    // ======================================
+    // TEST 05
+    // ======================================
+
     test('Rejects invalid display name', () async {
       final result = await service.createProfile(displayName: 'A');
 
       expect(result.isFailure, isTrue);
       expect(result.errorCode, 'invalid-display-name');
     });
+
+    // ======================================
+    // TEST 06
+    // ======================================
 
     test('Prevents duplicate profile creation', () async {
       await service.createProfile(displayName: 'Original User');
@@ -302,6 +392,10 @@ void main() {
       expect(storedProfile.profile?.displayName, 'Original User');
     });
 
+    // ======================================
+    // TEST 07
+    // ======================================
+
     test('Updates existing profile display name', () async {
       await service.createProfile(displayName: 'Original User');
 
@@ -310,6 +404,10 @@ void main() {
       expect(result.isSuccess, isTrue);
       expect(result.profile?.displayName, 'Updated User');
     });
+
+    // ======================================
+    // TEST 08
+    // ======================================
 
     test('Preserves UID and creation timestamp', () async {
       final original = await service.createProfile(
@@ -328,12 +426,20 @@ void main() {
       );
     });
 
+    // ======================================
+    // TEST 09
+    // ======================================
+
     test('Rejects updating nonexistent profile', () async {
       final result = await service.updateProfile(displayName: 'Updated User');
 
       expect(result.isFailure, isTrue);
       expect(result.errorCode, 'not-found');
     });
+
+    // ======================================
+    // TEST 10
+    // ======================================
 
     test('Rejects invalid profile updates', () async {
       await service.createProfile(displayName: 'Original User');
@@ -344,6 +450,10 @@ void main() {
       expect(result.errorCode, 'invalid-display-name');
     });
 
+    // ======================================
+    // TEST 11
+    // ======================================
+
     test('Rejects unauthenticated profile retrieval', () async {
       service.currentUid = null;
 
@@ -352,6 +462,10 @@ void main() {
       expect(result.isFailure, isTrue);
       expect(result.errorCode, 'unauthenticated');
     });
+
+    // ======================================
+    // TEST 12
+    // ======================================
 
     test('Rejects unauthenticated profile creation', () async {
       service.currentUid = null;
@@ -362,6 +476,10 @@ void main() {
       expect(result.errorCode, 'unauthenticated');
     });
 
+    // ======================================
+    // TEST 13
+    // ======================================
+
     test('Rejects unauthenticated profile updates', () async {
       service.currentUid = null;
 
@@ -370,6 +488,10 @@ void main() {
       expect(result.isFailure, isTrue);
       expect(result.errorCode, 'unauthenticated');
     });
+
+    // ======================================
+    // TEST 14
+    // ======================================
 
     test('Isolates profiles between different accounts', () async {
       await service.createProfile(displayName: 'Account A');
@@ -393,6 +515,10 @@ void main() {
       expect(firstProfile.profile?.displayName, 'Account A');
     });
 
+    // ======================================
+    // TEST 15
+    // ======================================
+
     test('Handles simulated network failure and recovery', () async {
       service.simulateNetworkFailure = true;
 
@@ -412,6 +538,10 @@ void main() {
       expect(recoveredResult.isSuccess, isTrue);
     });
 
+    // ======================================
+    // TEST 16
+    // ======================================
+
     test('Returns existing profile through observation stream', () async {
       await service.createProfile(displayName: 'Sentry User');
 
@@ -420,6 +550,10 @@ void main() {
       expect(result.hasProfile, isTrue);
       expect(result.profile?.displayName, 'Sentry User');
     });
+
+    // ======================================
+    // TEST 17
+    // ======================================
 
     test('Rejects unauthenticated profile observation', () async {
       service.currentUid = null;

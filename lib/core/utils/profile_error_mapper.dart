@@ -36,6 +36,10 @@ class ProfileErrorMapper {
       case 'session-changed':
         return 'Your session has changed. Please try again.';
 
+      case 'operation-in-progress':
+        return 'A profile operation is already in progress. '
+            'Please wait.';
+
       default:
         return 'The profile operation could not be completed. '
             'Please try again.';

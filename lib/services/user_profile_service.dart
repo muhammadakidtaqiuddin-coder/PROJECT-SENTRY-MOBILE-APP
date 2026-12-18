@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -167,6 +169,8 @@ class FirebaseUserProfileService implements UserProfileService {
         return _failure('already-exists');
       }
 
+      // Await the retrieval so asynchronous exceptions remain
+      // within the surrounding try-catch block.
       return await _getProfileForUid(uid);
     } on _ProfileSessionChangedException {
       return _failure('session-changed');
@@ -231,6 +235,7 @@ class FirebaseUserProfileService implements UserProfileService {
         return _failure('not-found');
       }
 
+      // Preserve asynchronous exception handling.
       return await _getProfileForUid(uid);
     } on _ProfileSessionChangedException {
       return _failure('session-changed');
@@ -246,42 +251,70 @@ class FirebaseUserProfileService implements UserProfileService {
   // ========================================
 
   @override
-  Stream<ProfileResult> watchProfile() async* {
+  Stream<ProfileResult> watchProfile() {
     final uid = _currentUid;
 
     if (uid == null) {
-      yield _failure('unauthenticated');
-      return;
+      return Stream.value(_failure('unauthenticated'));
     }
 
-    try {
-      await for (final snapshot in _profileReference(
-        uid,
-      ).snapshots(includeMetadataChanges: true)) {
-        if (!_isCurrentSession(uid)) {
-          yield _failure('session-changed');
-          return;
-        }
+    return Stream<ProfileResult>.multi((controller) {
+      if (!_isCurrentSession(uid)) {
+        controller.add(_failure('session-changed'));
 
-        // Ignore unconfirmed local writes and unresolved
-        // server timestamps.
-        if (snapshot.metadata.hasPendingWrites) {
-          continue;
-        }
+        controller.close();
 
-        // Do not treat cached or potentially stale data
-        // as authoritative profile information.
-        if (snapshot.metadata.isFromCache) {
-          continue;
-        }
-
-        yield _parseSnapshot(snapshot);
+        return;
       }
-    } on FirebaseException catch (error) {
-      yield _failure(error.code);
-    } catch (_) {
-      yield _failure('unknown');
-    }
+
+      final subscription = _profileReference(uid)
+          .snapshots(includeMetadataChanges: true)
+          .listen(
+            (snapshot) {
+              // Prevent profile data from a previous account
+              // being delivered to the current session.
+              if (!_isCurrentSession(uid)) {
+                controller.add(_failure('session-changed'));
+
+                return;
+              }
+
+              // Ignore unconfirmed local writes and unresolved
+              // server-generated timestamps.
+              if (snapshot.metadata.hasPendingWrites) {
+                return;
+              }
+
+              // Do not treat cached or potentially stale data
+              // as authoritative profile information.
+              if (snapshot.metadata.isFromCache) {
+                return;
+              }
+
+              controller.add(_parseSnapshot(snapshot));
+            },
+            onError: (Object error, StackTrace stackTrace) {
+              if (!_isCurrentSession(uid)) {
+                controller.add(_failure('session-changed'));
+
+                return;
+              }
+
+              if (error is FirebaseException) {
+                controller.add(_failure(error.code));
+              } else {
+                controller.add(_failure('unknown'));
+              }
+            },
+            onDone: () {
+              controller.close();
+            },
+          );
+
+      // Explicitly cancel the underlying Firestore
+      // subscription when observation is cancelled.
+      controller.onCancel = subscription.cancel;
+    });
   }
 }
 
