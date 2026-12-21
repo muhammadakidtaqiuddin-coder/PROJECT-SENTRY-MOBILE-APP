@@ -7,12 +7,16 @@ import 'core/theme/app_theme.dart';
 import 'navigation/app_routes.dart';
 import 'navigation/auth_gate.dart';
 import 'navigation/auth_session_boundary.dart';
+import 'navigation/profile_session_boundary.dart';
 
 import 'providers/auth_controller.dart';
 import 'providers/auth_scope.dart';
 import 'providers/preferences_controller.dart';
+import 'providers/user_profile_controller.dart';
+import 'providers/user_profile_scope.dart';
 
 import 'services/auth_service.dart';
+import 'services/user_profile_service.dart';
 
 import 'screens/auth/splash_screen.dart';
 
@@ -32,7 +36,12 @@ Future<void> main() async {
 
     debugPrint('[Firebase] Initialisation successful.');
 
-    runApp(MyApp(authService: FirebaseAuthService()));
+    runApp(
+      MyApp(
+        authService: FirebaseAuthService(),
+        profileService: FirebaseUserProfileService(),
+      ),
+    );
   } catch (error, stackTrace) {
     debugPrint('[Firebase] Initialisation failed: $error');
 
@@ -47,9 +56,15 @@ Future<void> main() async {
 // ==========================================
 
 class MyApp extends StatefulWidget {
-  const MyApp({super.key, this.authService});
+  const MyApp({super.key, this.authService, this.profileService})
+    : assert(
+        profileService == null || authService != null,
+        'Profile service requires an authentication service.',
+      );
 
   final AuthService? authService;
+
+  final UserProfileService? profileService;
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -59,6 +74,8 @@ class _MyAppState extends State<MyApp> {
   late final PreferencesController _preferencesController;
 
   late final AuthController? _authController;
+
+  late final UserProfileController? _profileController;
 
   // ========================================
   // CONTROLLER INITIALISATION
@@ -72,9 +89,15 @@ class _MyAppState extends State<MyApp> {
 
     final authService = widget.authService;
 
+    final profileService = widget.profileService;
+
     _authController = authService == null
         ? null
         : AuthController(service: authService);
+
+    _profileController = authService == null || profileService == null
+        ? null
+        : UserProfileController(service: profileService);
   }
 
   // ========================================
@@ -83,6 +106,8 @@ class _MyAppState extends State<MyApp> {
 
   @override
   void dispose() {
+    _profileController?.dispose();
+
     _authController?.dispose();
 
     _preferencesController.dispose();
@@ -123,29 +148,64 @@ class _MyAppState extends State<MyApp> {
   }
 
   // ========================================
+  // AUTHENTICATION AND PROFILE SCOPES
+  // ========================================
+
+  Widget _buildSessionTree(Widget application) {
+    final authController = _authController;
+
+    final profileController = _profileController;
+
+    // Preserve compatibility with existing
+    // UI-only tests.
+    if (authController == null) {
+      return application;
+    }
+
+    final authenticatedApplication = AuthSessionBoundary(
+      controller: authController,
+      child: application,
+    );
+
+    // Preserve compatibility with existing
+    // authentication-only tests.
+    if (profileController == null) {
+      return AuthScope(
+        controller: authController,
+        child: authenticatedApplication,
+      );
+    }
+
+    // Full authentication and profile integration.
+    return AuthScope(
+      controller: authController,
+
+      child: UserProfileScope(
+        controller: profileController,
+
+        child: ProfileSessionBoundary(
+          authController: authController,
+
+          profileController: profileController,
+
+          child: authenticatedApplication,
+        ),
+      ),
+    );
+  }
+
+  // ========================================
   // ROOT APPLICATION WIDGET TREE
   // ========================================
 
   @override
   Widget build(BuildContext context) {
-    final authController = _authController;
-
     final application = _buildMaterialApp();
 
     return PreferencesScope(
       controller: _preferencesController,
 
-      child: authController == null
-          ? application
-          : AuthScope(
-              controller: authController,
-
-              child: AuthSessionBoundary(
-                controller: authController,
-
-                child: application,
-              ),
-            ),
+      child: _buildSessionTree(application),
     );
   }
 }
