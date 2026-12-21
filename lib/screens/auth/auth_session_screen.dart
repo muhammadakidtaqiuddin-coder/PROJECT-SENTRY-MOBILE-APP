@@ -5,6 +5,9 @@ import '../../models/auth_result.dart';
 import '../../providers/auth_scope.dart';
 import '../../widgets/common/custom_button.dart';
 import '../../widgets/common/sentry_logo.dart';
+import '../../providers/user_profile_scope.dart';
+
+import '../profile/user_profile_screen.dart';
 
 // ==========================================
 // AUTHENTICATION LOADING SCREEN
@@ -102,6 +105,10 @@ class AuthenticatedSessionScreen extends StatelessWidget {
 
   final AuthUser user;
 
+  // ==========================================
+  // LOGOUT
+  // ==========================================
+
   Future<void> _signOut(BuildContext context) async {
     final controller = AuthScope.read(context);
 
@@ -118,9 +125,52 @@ class AuthenticatedSessionScreen extends StatelessWidget {
     }
   }
 
+  // ==========================================
+  // OPEN PROFILE
+  // ==========================================
+
+  Future<void> _openProfile(BuildContext context) async {
+    final authController = AuthScope.read(context);
+
+    final profileController = UserProfileScope.maybeOf(context);
+
+    if (!authController.isAuthenticated ||
+        authController.currentUser?.uid != user.uid ||
+        authController.isLoading ||
+        profileController == null ||
+        profileController.activeUid != user.uid ||
+        profileController.profile?.uid != user.uid ||
+        !profileController.hasProfile ||
+        profileController.isLoading) {
+      return;
+    }
+
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => UserProfileScreen(uid: user.uid)),
+    );
+  }
+
+  // ==========================================
+  // USER INTERFACE
+  // ==========================================
+
   @override
   Widget build(BuildContext context) {
     final controller = AuthScope.of(context);
+
+    final profileController = UserProfileScope.maybeOf(context);
+
+    final profile = profileController?.profile;
+
+    final hasValidProfile =
+        controller.isAuthenticated &&
+        controller.currentUser?.uid == user.uid &&
+        profileController?.activeUid == user.uid &&
+        profileController?.hasProfile == true &&
+        profile?.uid == user.uid;
+
+    final isBusy =
+        controller.isLoading || (profileController?.isLoading ?? false);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Authenticated session')),
@@ -146,11 +196,24 @@ class AuthenticatedSessionScreen extends StatelessWidget {
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
 
+                if (hasValidProfile) ...[
+                  const SizedBox(height: AppConstants.spacingMd),
+
+                  Text(
+                    profile!.displayName,
+
+                    key: const Key('authenticated_profile_name'),
+
+                    textAlign: TextAlign.center,
+
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ],
+
                 const SizedBox(height: AppConstants.spacingMd),
 
                 Text(
                   user.email ?? 'Authenticated user',
-
                   textAlign: TextAlign.center,
                 ),
 
@@ -165,6 +228,20 @@ class AuthenticatedSessionScreen extends StatelessWidget {
                 ),
 
                 const SizedBox(height: AppConstants.spacingXl),
+
+                if (hasValidProfile) ...[
+                  CustomButton(
+                    key: const Key('authenticated_view_profile_button'),
+
+                    label: 'My Profile',
+
+                    icon: Icons.person_outline,
+
+                    onPressed: isBusy ? null : () => _openProfile(context),
+                  ),
+
+                  const SizedBox(height: AppConstants.spacingMd),
+                ],
 
                 CustomButton(
                   label: 'Log Out',
