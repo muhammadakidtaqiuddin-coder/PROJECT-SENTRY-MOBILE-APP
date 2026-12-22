@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants/app_constants.dart';
@@ -253,6 +254,33 @@ class UserProfileScreen extends StatelessWidget {
                   Card(
                     child: Column(
                       children: [
+                        if (profile.hasSentryId) ...[
+                          ListTile(
+                            title: const Text('SENTRY ID'),
+                            subtitle: SelectableText(profile.sentryId!),
+                            trailing: IconButton(
+                              tooltip: 'Copy SENTRY ID',
+                              icon: const Icon(Icons.copy),
+                              onPressed: isBusy
+                                  ? null
+                                  : () async {
+                                      await Clipboard.setData(
+                                        ClipboardData(text: profile.sentryId!),
+                                      );
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          const SnackBar(
+                                            content: Text('SENTRY ID copied.'),
+                                          ),
+                                        );
+                                      }
+                                    },
+                            ),
+                          ),
+                          const Divider(height: 1),
+                        ],
                         _buildInformationRow(
                           icon: Icons.person_outline,
                           label: 'Display name',

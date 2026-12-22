@@ -30,6 +30,21 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+    flavorDimensions += "environment"
+
+    productFlavors {
+        create("standard") {
+            dimension = "environment"
+        }
+
+        create("acceptance") {
+            dimension = "environment"
+            applicationIdSuffix = ".acceptance"
+            versionNameSuffix = "-acceptance"
+        }
+    }
+
     }
 
     buildTypes {

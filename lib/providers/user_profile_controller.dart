@@ -187,7 +187,11 @@ class UserProfileController extends ChangeNotifier {
           _profile != null &&
           result.errorCode != 'session-changed' &&
           result.errorCode != 'permission-denied' &&
-          result.errorCode != 'unauthenticated') {
+          result.errorCode != 'unauthenticated' &&
+          result.errorCode != 'identity-mismatch' &&
+          result.errorCode != 'invalid-directory-data' &&
+          result.errorCode != 'invalid-profile-data' &&
+          result.errorCode != 'identity-allocation-failed') {
         _status = UserProfileStatus.available;
 
         return;

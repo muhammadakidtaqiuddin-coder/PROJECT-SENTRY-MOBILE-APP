@@ -1,0 +1,30 @@
+
+{
+  "project_info": {
+    "project_number": "123456789",
+    "project_id": "demo-project-sentry",
+    "storage_bucket": "demo-project-sentry.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:123456789:android:abcdef123456",
+        "android_client_info": {
+          "package_name": "com.projectsentry.project_sentry_mobile_app.acceptance"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "demo-key"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

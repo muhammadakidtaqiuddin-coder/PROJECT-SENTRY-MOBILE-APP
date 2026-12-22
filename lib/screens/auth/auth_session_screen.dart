@@ -8,6 +8,8 @@ import '../../widgets/common/sentry_logo.dart';
 import '../../providers/user_profile_scope.dart';
 
 import '../profile/user_profile_screen.dart';
+import '../../providers/contact_scope.dart';
+import '../contacts/contact_list_screen.dart';
 
 // ==========================================
 // AUTHENTICATION LOADING SCREEN
@@ -157,6 +159,7 @@ class AuthenticatedSessionScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = AuthScope.of(context);
+    final contacts = ContactScope.maybeOf(context);
 
     final profileController = UserProfileScope.maybeOf(context);
 
@@ -243,6 +246,22 @@ class AuthenticatedSessionScreen extends StatelessWidget {
                   const SizedBox(height: AppConstants.spacingMd),
                 ],
 
+                if (hasValidProfile &&
+                    profile?.hasSentryId == true &&
+                    contacts?.uid == user.uid) ...[
+                  CustomButton(
+                    label: 'Contacts',
+                    icon: Icons.people_outline,
+                    onPressed: isBusy
+                        ? null
+                        : () => Navigator.of(context).push<void>(
+                            MaterialPageRoute<void>(
+                              builder: (_) => ContactListScreen(uid: user.uid),
+                            ),
+                          ),
+                  ),
+                  const SizedBox(height: AppConstants.spacingMd),
+                ],
                 CustomButton(
                   label: 'Log Out',
 

@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'core/constants/app_constants.dart';
 import 'core/theme/app_theme.dart';
@@ -16,11 +19,16 @@ import 'providers/user_profile_controller.dart';
 import 'providers/user_profile_scope.dart';
 
 import 'services/auth_service.dart';
+import 'services/contact_service.dart';
+import 'providers/contact_controller.dart';
+import 'providers/contact_scope.dart';
 import 'services/user_profile_service.dart';
 
 import 'screens/auth/splash_screen.dart';
 
 import 'firebase_options.dart';
+
+import 'package:flutter/services.dart';
 
 // ==========================================
 // APPLICATION ENTRY POINT
@@ -29,10 +37,56 @@ import 'firebase_options.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  const useEmulators = bool.fromEnvironment(
+    'SENTRY_USE_EMULATORS',
+    defaultValue: false,
+  );
+
   try {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
+    final isAcceptanceBuild = appFlavor == 'acceptance';
+
+    if (isAcceptanceBuild != useEmulators) {
+      throw StateError('Acceptance flavour and emulator flag must match.');
+    }
+
+    if (useEmulators && !kDebugMode) {
+      throw StateError('Firebase emulator mode is restricted to debug builds.');
+    }
+
+    if (useEmulators) {
+      final app = await Firebase.initializeApp();
+
+      if (app.options.projectId != 'demo-project-sentry') {
+        throw StateError('Unexpected Firebase project for acceptance testing.');
+      }
+
+      await FirebaseAuth.instance.useAuthEmulator(
+        '127.0.0.1',
+        9099,
+        automaticHostMapping: false,
+      );
+
+      final firestore = FirebaseFirestore.instance;
+
+      firestore.useFirestoreEmulator(
+        '127.0.0.1',
+        8080,
+        automaticHostMapping: false,
+      );
+
+      firestore.settings = const Settings(persistenceEnabled: false);
+
+      debugPrint('[Firebase] EMULATOR MODE ACTIVE.');
+      debugPrint('[Firebase] Project: ${app.options.projectId}');
+      debugPrint('[Firebase] Auth: 127.0.0.1:9099');
+      debugPrint('[Firebase] Firestore: 127.0.0.1:8080');
+    } else {
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
+
+      debugPrint('[Firebase] Standard Firebase mode active.');
+    }
 
     debugPrint('[Firebase] Initialisation successful.');
 
@@ -40,6 +94,7 @@ Future<void> main() async {
       MyApp(
         authService: FirebaseAuthService(),
         profileService: FirebaseUserProfileService(),
+        contactService: FirebaseContactService(),
       ),
     );
   } catch (error, stackTrace) {
@@ -56,12 +111,17 @@ Future<void> main() async {
 // ==========================================
 
 class MyApp extends StatefulWidget {
-  const MyApp({super.key, this.authService, this.profileService})
-    : assert(
-        profileService == null || authService != null,
-        'Profile service requires an authentication service.',
-      );
+  const MyApp({
+    super.key,
+    this.authService,
+    this.profileService,
+    this.contactService,
+  }) : assert(
+         profileService == null || authService != null,
+         'Profile service requires an authentication service.',
+       );
 
+  final ContactService? contactService;
   final AuthService? authService;
 
   final UserProfileService? profileService;
@@ -71,6 +131,14 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> {
+  ContactController? _contacts;
+  void _syncContacts() {
+    final auth = _authController;
+    _contacts?.activate(
+      auth?.isAuthenticated == true ? auth?.currentUser?.uid : null,
+    );
+  }
+
   late final PreferencesController _preferencesController;
 
   late final AuthController? _authController;
@@ -98,6 +166,12 @@ class _MyAppState extends State<MyApp> {
     _profileController = authService == null || profileService == null
         ? null
         : UserProfileController(service: profileService);
+    final contacts = widget.contactService;
+    if (contacts != null && _authController != null) {
+      _contacts = ContactController(contacts);
+      _authController.addListener(_syncContacts);
+      _syncContacts();
+    }
   }
 
   // ========================================
@@ -106,6 +180,8 @@ class _MyAppState extends State<MyApp> {
 
   @override
   void dispose() {
+    _authController?.removeListener(_syncContacts);
+    _contacts?.dispose();
     _profileController?.dispose();
 
     _authController?.dispose();
@@ -200,7 +276,10 @@ class _MyAppState extends State<MyApp> {
 
   @override
   Widget build(BuildContext context) {
-    final application = _buildMaterialApp();
+    final contacts = _contacts;
+    final application = contacts == null
+        ? _buildMaterialApp()
+        : ContactScope(controller: contacts, child: _buildMaterialApp());
 
     return PreferencesScope(
       controller: _preferencesController,

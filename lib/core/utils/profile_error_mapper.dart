@@ -40,6 +40,19 @@ class ProfileErrorMapper {
         return 'A profile operation is already in progress. '
             'Please wait.';
 
+      case 'identity-allocation-failed':
+        return 'A SENTRY ID could not be allocated. '
+            'Please try again.';
+
+      case 'invalid-directory-data':
+        return 'Your SENTRY identity could not be loaded correctly.';
+
+      case 'identity-mismatch':
+        return 'Your SENTRY identity could not be verified. '
+            'Please try again.';
+
+      case 'committed-refresh-required':
+        return 'Change saved. Refresh to confirm the latest information.';
       default:
         return 'The profile operation could not be completed. '
             'Please try again.';
