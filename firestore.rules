@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -17,10 +18,39 @@ service cloud.firestore {
     }
 
     // ======================================
-    // PROFILE VALIDATION
+    // DOCUMENT PATH HELPERS
     // ======================================
 
-    function isValidProfile(data) {
+    function profilePath(userId) {
+      return /databases/$(database)/documents/users/$(userId);
+    }
+
+    function directoryPath(sentryId) {
+      return /databases/$(database)/documents/userDirectory/$(sentryId);
+    }
+
+    // ======================================
+    // COMMON VALIDATION
+    // ======================================
+
+    function isValidDisplayName(displayName) {
+      return displayName is string
+        && displayName.size() >= 2
+        && displayName.size() <= 50;
+    }
+
+    function isValidSentryId(sentryId) {
+      return sentryId is string
+        && sentryId.matches(
+          '^SNT-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$'
+        );
+    }
+
+    // ======================================
+    // LEGACY PROFILE VALIDATION
+    // ======================================
+
+    function isValidLegacyProfile(data) {
       return data.keys().hasAll([
           'displayName',
           'createdAt',
@@ -31,47 +61,333 @@ service cloud.firestore {
           'createdAt',
           'updatedAt'
         ])
-        && data.displayName is string
-        && data.displayName.size() >= 2
-        && data.displayName.size() <= 50
+        && isValidDisplayName(data.displayName)
         && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
+        && data.updatedAt is timestamp
+        && data.updatedAt >= data.createdAt;
     }
 
     // ======================================
-    // USER PROFILE COLLECTION
+    // SENTRY PROFILE VALIDATION
     // ======================================
 
-    match /users/{userId} {
+    function isValidSentryProfile(data) {
+      return data.keys().hasAll([
+          'displayName',
+          'createdAt',
+          'updatedAt',
+          'sentryId'
+        ])
+        && data.keys().hasOnly([
+          'displayName',
+          'createdAt',
+          'updatedAt',
+          'sentryId'
+        ])
+        && isValidDisplayName(data.displayName)
+        && isValidSentryId(data.sentryId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedAt >= data.createdAt;
+    }
 
-      // Users can retrieve their own profile.
-      allow get: if isOwner(userId);
+    // ======================================
+    // DIRECTORY VALIDATION
+    // ======================================
 
-      // Collection-wide queries are disabled.
-      allow list: if false;
+    function isValidDirectoryEntry(data) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'createdAt'
+        ])
+        && data.uid is string
+        && data.uid.size() > 0
+        && isValidDisplayName(data.displayName)
+        && data.createdAt is timestamp;
+    }
 
-      // Users can create only their own profile.
-      allow create: if isOwner(userId)
-        && isValidProfile(request.resource.data)
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.updatedAt == request.time;
+    // ======================================
+    // ATOMIC IDENTITY CONSISTENCY
+    // ======================================
 
-      // Users can update their own display name.
-      allow update: if isOwner(userId)
-        && isValidProfile(request.resource.data)
-        && request.resource.data
-          .diff(resource.data)
+    function directoryMatchesProfileAfter(userId, profile) {
+      let path = directoryPath(profile.sentryId);
+
+      return existsAfter(path)
+        && directoryDataMatchesProfile(
+          getAfter(path).data,
+          userId,
+          profile
+        );
+    }
+
+    function directoryDataMatchesProfile(directory, userId, profile) {
+      return isValidDirectoryEntry(directory)
+        && directory.uid == userId
+        && directory.displayName == profile.displayName;
+    }
+
+    function profileMatchesDirectoryAfter(sentryId, directory) {
+      let path = profilePath(directory.uid);
+
+      return existsAfter(path)
+        && profileDataMatchesDirectory(
+          getAfter(path).data,
+          sentryId,
+          directory
+        );
+    }
+
+    function profileDataMatchesDirectory(profile, sentryId, directory) {
+      return isValidSentryProfile(profile)
+        && profile.sentryId == sentryId
+        && profile.displayName == directory.displayName;
+    }
+
+    // ======================================
+    // PROFILE CREATION
+    // ======================================
+
+    function isValidProfileCreation(userId, data) {
+      return data.createdAt == request.time
+        && data.updatedAt == request.time
+        && (
+          isValidLegacyProfile(data)
+          || (
+            isValidSentryProfile(data)
+            && directoryMatchesProfileAfter(userId, data)
+          )
+        );
+    }
+
+    // ======================================
+    // LEGACY PROFILE UPDATE
+    // ======================================
+
+    function isValidLegacyUpdate(before, after) {
+      return isValidLegacyProfile(before)
+        && isValidLegacyProfile(after)
+        && after.diff(before)
+          .affectedKeys()
+          .hasOnly([
+            'displayName',
+            'updatedAt'
+          ]);
+    }
+
+    // ======================================
+    // LEGACY PROFILE MIGRATION
+    // ======================================
+
+    function isValidProfileMigration(userId, before, after) {
+      return isValidLegacyProfile(before)
+        && isValidSentryProfile(after)
+        && after.diff(before)
+          .affectedKeys()
+          .hasOnly([
+            'sentryId',
+            'updatedAt'
+          ])
+        && after.displayName == before.displayName
+        && directoryMatchesProfileAfter(userId, after);
+    }
+
+    // ======================================
+    // SENTRY PROFILE UPDATE
+    // ======================================
+
+    function isValidSentryProfileUpdate(userId, before, after) {
+      return isValidSentryProfile(before)
+        && isValidSentryProfile(after)
+        && after.sentryId == before.sentryId
+        && after.diff(before)
           .affectedKeys()
           .hasOnly([
             'displayName',
             'updatedAt'
           ])
+        && directoryMatchesProfileAfter(userId, after);
+    }
+
+    // ======================================
+    // CONTACT VALIDATION
+    // ======================================
+
+    function isValidContact(data) {
+      return data.keys().hasAll([
+          'sentryId',
+          'addedAt'
+        ])
+        && data.keys().hasOnly([
+          'sentryId',
+          'addedAt'
+        ])
+        && isValidSentryId(data.sentryId)
+        && data.addedAt is timestamp
+        && data.addedAt == request.time;
+    }
+
+    function hasRegisteredIdentity(userId) {
+      let path = profilePath(userId);
+
+      return existsAfter(path)
+        && isRegisteredProfile(
+          userId,
+          getAfter(path).data
+        );
+    }
+
+    function isRegisteredProfile(userId, profile) {
+      return isValidSentryProfile(profile)
+        && directoryMatchesProfileAfter(userId, profile);
+    }
+
+    function isValidContactIdentity(contactUid, sentryId) {
+      let path = directoryPath(sentryId);
+
+      return existsAfter(path)
+        && contactDirectoryMatches(
+          getAfter(path).data,
+          contactUid,
+          sentryId
+        );
+    }
+
+    function contactDirectoryMatches(directory, contactUid, sentryId) {
+      return isValidDirectoryEntry(directory)
+        && directory.uid == contactUid
+        && profileMatchesDirectoryAfter(sentryId, directory);
+    }
+
+    // ======================================
+    // PRIVATE USER PROFILES
+    // ======================================
+
+    match /users/{userId} {
+
+      allow get: if isOwner(userId);
+
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidProfileCreation(
+          userId,
+          request.resource.data
+        );
+
+      allow update: if isOwner(userId)
         && request.resource.data.createdAt
           == resource.data.createdAt
         && request.resource.data.updatedAt
-          == request.time;
+          == request.time
+        && (
+          isValidLegacyUpdate(
+            resource.data,
+            request.resource.data
+          )
+          || isValidProfileMigration(
+            userId,
+            resource.data,
+            request.resource.data
+          )
+          || isValidSentryProfileUpdate(
+            userId,
+            resource.data,
+            request.resource.data
+          )
+        );
 
-      // Account deletion is not implemented yet.
+      allow delete: if false;
+
+      // ====================================
+      // PERSONAL CONTACT COLLECTION
+      // ====================================
+
+      match /contacts/{contactUid} {
+
+        // Only the owner can retrieve contacts.
+        allow get, list: if isOwner(userId);
+
+        // Only valid registered identities
+        // can create contact relationships.
+        allow create: if isOwner(userId)
+          && userId != contactUid
+          && isValidContact(request.resource.data)
+          && hasRegisteredIdentity(userId)
+          && isValidContactIdentity(
+            contactUid,
+            request.resource.data.sentryId
+          );
+
+        // Contact records cannot be modified.
+        allow update: if false;
+
+        // Removing a contact affects only
+        // the owner's personal contact list.
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    // ======================================
+    // RESTRICTED USER DISCOVERY DIRECTORY
+    // ======================================
+
+    match /userDirectory/{sentryId} {
+
+      // Authenticated exact-document lookup.
+      allow get: if isAuthenticated()
+        && isValidSentryId(sentryId);
+
+      // Directory enumeration is prohibited.
+      allow list: if false;
+
+      // A directory identity must belong to
+      // the authenticated account and match
+      // its private profile after the write.
+      allow create: if isAuthenticated()
+        && isValidSentryId(sentryId)
+        && isValidDirectoryEntry(
+          request.resource.data
+        )
+        && request.resource.data.uid
+          == request.auth.uid
+        && request.resource.data.createdAt
+          == request.time
+        && profileMatchesDirectoryAfter(
+          sentryId,
+          request.resource.data
+        );
+
+      // Only the registered owner may update
+      // the directory display name.
+      allow update: if isAuthenticated()
+        && resource.data.uid == request.auth.uid
+        && isValidSentryId(sentryId)
+        && isValidDirectoryEntry(
+          request.resource.data
+        )
+        && request.resource.data.uid
+          == resource.data.uid
+        && request.resource.data.createdAt
+          == resource.data.createdAt
+        && request.resource.data
+          .diff(resource.data)
+          .affectedKeys()
+          .hasOnly([
+            'displayName'
+          ])
+        && profileMatchesDirectoryAfter(
+          sentryId,
+          request.resource.data
+        );
+
+      // Directory identities are permanent.
       allow delete: if false;
     }
 
