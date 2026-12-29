@@ -392,6 +392,244 @@ service cloud.firestore {
     }
 
     // ======================================
+    // PHASE 3.6: MESSAGING HELPERS
+    // Emulator validation required before deployment.
+    // ======================================
+
+    function conversationPath(conversationId) {
+      return /databases/$(database)/documents/conversations/$(conversationId);
+    }
+
+    function messagePath(conversationId, messageId) {
+      return /databases/$(database)/documents/conversations/$(conversationId)/messages/$(messageId);
+    }
+
+    function messagingContactPath(ownerUid, contactUid) {
+      return /databases/$(database)/documents/users/$(ownerUid)/contacts/$(contactUid);
+    }
+
+    function isValidMessagingUid(uid) {
+      return uid is string
+        && uid.size() > 0
+        && uid.size() <= 128
+        && uid.matches('^[^/]+$')
+        && uid != '.'
+        && uid != '..'
+        && !uid.matches('^__.*__$');
+    }
+
+    // Stable application-generated document ID; compatible with auto IDs.
+    function isValidMessageId(messageId) {
+      return messageId is string
+        && messageId.matches('^[A-Za-z0-9_-]{1,128}$')
+        && !messageId.matches('^__.*__$');
+    }
+
+    // Keep the membership predicate query-compatible. Creation rules
+    // establish the shape and update rules preserve it.
+    function isConversationMember(data) {
+      return isAuthenticated()
+        && request.auth.uid in data.participantUids;
+    }
+
+    function hasConversationFields(data) {
+      return data.keys().hasAll([
+          'participantUids', 'participantSentryIds', 'createdBy',
+          'createdAt', 'updatedAt', 'lastMessageId'
+        ])
+        && data.keys().hasOnly([
+          'participantUids', 'participantSentryIds', 'createdBy',
+          'createdAt', 'updatedAt', 'lastMessageId'
+        ]);
+    }
+
+    function hasCanonicalPair(conversationId, data) {
+      return data.participantUids is list
+        && data.participantUids.size() == 2
+        && isValidMessagingUid(data.participantUids[0])
+        && isValidMessagingUid(data.participantUids[1])
+        && data.participantUids[0] != data.participantUids[1]
+        && data.participantSentryIds is list
+        && data.participantSentryIds.size() == 2
+        && isValidSentryId(data.participantSentryIds[0])
+        && isValidSentryId(data.participantSentryIds[1])
+        && data.participantSentryIds[0] < data.participantSentryIds[1]
+        && conversationId == data.participantSentryIds[0]
+          + '_' + data.participantSentryIds[1];
+    }
+
+    // Require previously registered identities. Missing documents fail closed.
+    // One profile read and one directory read per participant.
+    function messagingIdentityMatches(uid, sentryId) {
+      let profile = get(profilePath(uid));
+      let directory = get(directoryPath(sentryId));
+
+      return profile != null
+        && directory != null
+        && isValidSentryProfile(profile.data)
+        && profile.data.sentryId == sentryId
+        && directoryDataMatchesProfile(
+          directory.data,
+          uid,
+          profile.data
+        );
+    }
+
+    function messagingSavedContactMatches(data, sentryId) {
+      return data.keys().hasAll(['sentryId', 'addedAt'])
+        && data.keys().hasOnly(['sentryId', 'addedAt'])
+        && data.sentryId == sentryId
+        && data.addedAt is timestamp
+        && data.addedAt <= request.time;
+    }
+
+    // Require a saved contact both before and after creation. A simultaneous
+    // contact addition/removal is not part of conversation initialization.
+    function messagingHasSavedContact(ownerUid, contactUid, sentryId) {
+      let path = messagingContactPath(ownerUid, contactUid);
+      let before = get(path);
+      let after = getAfter(path);
+
+      return before != null
+        && after != null
+        && messagingSavedContactMatches(before.data, sentryId)
+        && messagingSavedContactMatches(after.data, sentryId);
+    }
+
+    function messagingInitiatorHasContact(data) {
+      return (request.auth.uid == data.participantUids[0]
+          && messagingHasSavedContact(
+            data.participantUids[0], data.participantUids[1],
+            data.participantSentryIds[1]
+          ))
+        || (request.auth.uid == data.participantUids[1]
+          && messagingHasSavedContact(
+            data.participantUids[1], data.participantUids[0],
+            data.participantSentryIds[0]
+          ));
+    }
+
+    function isValidConversationCreation(conversationId, data) {
+      return hasConversationFields(data)
+        && hasCanonicalPair(conversationId, data)
+        && isConversationMember(data)
+        && data.createdBy == request.auth.uid
+        && data.createdAt == request.time
+        && data.updatedAt == request.time
+        && data.lastMessageId == null
+        && messagingIdentityMatches(
+          data.participantUids[0], data.participantSentryIds[0]
+        )
+        && messagingIdentityMatches(
+          data.participantUids[1], data.participantSentryIds[1]
+        )
+        && messagingInitiatorHasContact(data);
+    }
+
+    // ======================================
+    // MESSAGE INTEGRITY AND ATOMIC ACTIVITY
+    // ======================================
+
+    function isValidMessagingText(text) {
+      return text is string
+        && text.size() > 0
+        && text.size() <= 2000
+        && text.trim().size() > 0;
+    }
+
+    function isValidNewMessage(data) {
+      return data.keys().hasAll(['senderUid', 'text', 'type', 'createdAt'])
+        && data.keys().hasOnly(['senderUid', 'text', 'type', 'createdAt'])
+        && data.senderUid == request.auth.uid
+        && isValidMessagingText(data.text)
+        && data.type == 'text'
+        && data.createdAt == request.time;
+    }
+
+    function isValidActivityChange(before, after) {
+      return hasConversationFields(after)
+        && after.diff(before).affectedKeys().hasOnly([
+          'lastMessageId', 'updatedAt'
+        ])
+        && isValidMessageId(after.lastMessageId)
+        && after.lastMessageId != before.lastMessageId
+        && after.updatedAt == request.time
+        && after.updatedAt >= before.updatedAt;
+    }
+
+    // Parent side: require a genuinely new child in the same atomic write.
+    function activityReferencesNewMessage(conversationId, messageId) {
+      let path = messagePath(conversationId, messageId);
+      let after = getAfter(path);
+
+      return !exists(path)
+        && after != null
+        && isValidNewMessage(after.data);
+    }
+
+    // Child side: require existing membership and a matching parent change.
+    // A new conversation cannot be created with its first message in one batch.
+    function messageHasMatchingActivity(conversationId, messageId) {
+      let path = conversationPath(conversationId);
+      let before = get(path);
+      let after = getAfter(path);
+
+      return before != null
+        && after != null
+        && isConversationMember(before.data)
+        && isValidActivityChange(before.data, after.data)
+        && after.data.lastMessageId == messageId;
+    }
+
+    function canReadConversationMessages(conversationId) {
+      let parent = get(conversationPath(conversationId));
+
+      return isAuthenticated()
+        && parent != null
+        && isConversationMember(parent.data);
+    }
+
+    function messagingQueryIsBounded(maximum) {
+      return request.query.limit != null
+        && request.query.limit > 0
+        && request.query.limit <= maximum;
+    }
+
+    // ======================================
+    // CONVERSATION AND MESSAGE AUTHORIZATION
+    // ======================================
+
+    match /conversations/{conversationId} {
+      allow get: if isConversationMember(resource.data);
+      allow list: if isConversationMember(resource.data)
+        && messagingQueryIsBounded(30);
+
+      allow create: if isAuthenticated()
+        && isValidConversationCreation(conversationId, request.resource.data);
+
+      allow update: if isConversationMember(resource.data)
+        && isValidActivityChange(resource.data, request.resource.data)
+        && activityReferencesNewMessage(
+          conversationId, request.resource.data.lastMessageId
+        );
+
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get: if canReadConversationMessages(conversationId);
+        allow list: if canReadConversationMessages(conversationId)
+          && messagingQueryIsBounded(50);
+
+        allow create: if isAuthenticated()
+          && isValidMessageId(messageId)
+          && isValidNewMessage(request.resource.data)
+          && messageHasMatchingActivity(conversationId, messageId);
+
+        allow update, delete: if false;
+      }
+    }
+
+    // ======================================
     // DEFAULT DENY POLICY
     // ======================================
 
