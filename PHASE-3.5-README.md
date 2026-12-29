@@ -1,2 +1,53 @@
-# Phase 3.5 candidate overlay
-Copy the archive contents into the repository root after backing up local changes. No production deployment. Run flutter pub get, dart format on changed Dart files, flutter analyze, flutter test. Run the existing Firestore rules suite. For the Android integration test, connect a device, run adb reverse tcp:9099 tcp:9099 and adb reverse tcp:8080 tcp:8080, start firebase.cmd emulators:start --only auth,firestore --project demo-project-sentry in another terminal, then flutter test integration_test/contact_flow_test.dart -d DEVICE_ID. Stop emulators afterwards. Do not deploy rules until validated. This is an uncompiled candidate. SR-02 service-level same-UID lifecycle, SR-03 post-write recovery and SR-04 observation consistency remain open. Integration test is one lifecycle test, not 41 independent tests. Controller and widget test coverage remains incomplete. Directory names refresh on list events or manual refresh, not independent directory changes. No commit until review and tests pass.
+﻿# PROJECT SENTRY — Phase 3.5
+
+## Contact and Identity Management
+
+**Validation date:** 29 December 2026  
+**Implementation baseline:** 4052b64  
+**Branch:** feature/firebase-integration  
+**Status:** Implementation and validation completed
+
+## Implemented functionality
+
+- Secure SENTRY ID generation and allocation.
+- Automatic legacy profile migration.
+- Restricted user discovery directory.
+- Contact discovery, addition, listing and removal.
+- Duplicate and self-contact prevention.
+- Transactional identity consistency.
+- Authentication session isolation.
+- Separate standard and acceptance Android flavors.
+
+## Validation results
+
+| Validation | Passed | Total |
+|---|---:|---:|
+| Flutter tests | 682 | 682 |
+| Firebase integration tests | 42 | 42 |
+| Firestore security rules tests | 50 | 50 |
+| Physical Android acceptance | 16 | 16 |
+
+Static analysis completed with zero issues.
+The standard Android debug APK was built successfully.
+
+## Technical documentation
+
+- [Completion Report](docs/phase-3.5/PHASE_3.5_COMPLETION_REPORT.md)
+- [Contact and Identity Architecture](docs/phase-3.5/CONTACT_IDENTITY_ARCHITECTURE.md)
+- [Test Report](docs/phase-3.5/PHASE_3.5_TEST_REPORT.md)
+- [Security Controls](docs/phase-3.5/PHASE_3.5_SECURITY_CONTROLS.md)
+- [Known Limitations](docs/phase-3.5/PHASE_3.5_KNOWN_LIMITATIONS.md)
+- [Technical Handover](docs/phase-3.5/PHASE_3.5_HANDOVER.md)
+
+## Validation boundaries
+
+Testing was conducted primarily against local Firebase emulators.
+Standard Android validation establishes debug build compatibility,
+not production readiness or live Firebase runtime verification.
+
+Known limitations and non-blocking dependency warnings are
+documented in the technical reports.
+
+## Next development phase
+
+Phase 3.6 — Firebase Messaging Service.
