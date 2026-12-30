@@ -53,6 +53,15 @@ final class MessagingErrorMapper {
       case 'invalid-message-text':
         return 'Enter a valid message within the supported length limit.';
 
+      case 'message-not-found':
+        return 'The requested message could not be found.';
+
+      case 'message-id-conflict':
+        return 'The message identifier is already in use. Refresh before retrying.';
+
+      case 'invalid-message-cursor':
+        return 'Refresh the message history before loading more.';
+
       case 'not-found':
         return 'The requested conversation could not be found.';
 
