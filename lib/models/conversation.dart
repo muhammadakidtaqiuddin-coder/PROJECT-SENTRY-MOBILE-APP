@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 import '../core/constants/sentry_id_constants.dart';
 
 /// Immutable representation of a persisted Firebase conversation.
@@ -42,6 +44,9 @@ final class Conversation {
 
     final creationTime = createdAt.toUtc();
     final activityTime = updatedAt.toUtc();
+
+    _validateTimestampRange(creationTime);
+    _validateTimestampRange(activityTime);
 
     if (activityTime.isBefore(creationTime)) {
       throw const FormatException(
@@ -236,6 +241,195 @@ final class Conversation {
     );
   }
 
-  // Firestore serialization will be introduced in Stage C.
+  // ==========================================
+  // FIRESTORE FIELD SCHEMA
+  // ==========================================
+
+  static const Set<String> _firestoreFields = {
+    'participantUids',
+    'participantSentryIds',
+    'createdBy',
+    'createdAt',
+    'updatedAt',
+    'lastMessageId',
+  };
+
+  // ==========================================
+  // TIMESTAMP VALIDATION
+  // ==========================================
+
+  static void _validateTimestampRange(DateTime value) {
+    if (value.year < 1 || value.year > 9999) {
+      throw const FormatException(
+        'Conversation timestamp exceeds Firestore range.',
+      );
+    }
+  }
+
+  static DateTime _readTimestamp(Object? value, String field) {
+    if (value is! Timestamp) {
+      throw FormatException('Invalid conversation timestamp: $field.');
+    }
+
+    // Persisted Firestore timestamps have microsecond
+    // precision. Reject unsupported precision rather
+    // than silently truncate the supplied value.
+    if (value.nanoseconds % 1000 != 0) {
+      throw FormatException('Unsupported timestamp precision: $field.');
+    }
+
+    final result = value.toDate().toUtc();
+
+    _validateTimestampRange(result);
+
+    return result;
+  }
+
+  // ==========================================
+  // FIRESTORE FIELD VALIDATION
+  // ==========================================
+
+  static List<String> _readStringList(Object? value, String field) {
+    if (value is! List<Object?> || value.any((element) => element is! String)) {
+      throw FormatException('Invalid conversation participant list: $field.');
+    }
+
+    return List<String>.from(value);
+  }
+
+  // ==========================================
+  // FIRESTORE DESERIALISATION
+  // ==========================================
+
+  /// Deserialises a persisted conversation document.
+  ///
+  /// The document identifier is supplied separately.
+  /// All six stored fields must be present.
+  ///
+  /// This method validates document structure, not
+  /// authentication, authorization or snapshot metadata.
+  factory Conversation.fromFirestore({
+    required String id,
+    required Map<String, dynamic> data,
+  }) {
+    if (data.length != _firestoreFields.length ||
+        !_firestoreFields.every(data.containsKey)) {
+      throw const FormatException('Invalid conversation document schema.');
+    }
+
+    final uids = _readStringList(data['participantUids'], 'participantUids');
+
+    final sentryIds = _readStringList(
+      data['participantSentryIds'],
+      'participantSentryIds',
+    );
+
+    final creator = data['createdBy'];
+    final latestMessage = data['lastMessageId'];
+
+    if (creator is! String) {
+      throw const FormatException('Invalid conversation creator.');
+    }
+
+    if (latestMessage != null && latestMessage is! String) {
+      throw const FormatException('Invalid latest message reference type.');
+    }
+
+    return Conversation(
+      id: id,
+      participantUids: uids,
+      participantSentryIds: sentryIds,
+      createdBy: creator,
+      createdAt: _readTimestamp(data['createdAt'], 'createdAt'),
+      updatedAt: _readTimestamp(data['updatedAt'], 'updatedAt'),
+      lastMessageId: latestMessage as String?,
+    );
+  }
+
+  // ==========================================
+  // FIRESTORE SERIALISATION
+  // ==========================================
+
+  /// Serialises an existing conversation record.
+  ///
+  /// This is a representation of persisted state,
+  /// not a conversation creation or update command.
+  ///
+  /// New conversation creation must use server
+  /// timestamps through the conversation service.
+  ///
+  /// Activity updates must use the approved atomic
+  /// message persistence operation.
+  Map<String, dynamic> toFirestore() {
+    return {
+      'participantUids': List<String>.of(participantUids),
+      'participantSentryIds': List<String>.of(participantSentryIds),
+      'createdBy': createdBy,
+      'createdAt': Timestamp.fromDate(createdAt),
+      'updatedAt': Timestamp.fromDate(updatedAt),
+      'lastMessageId': lastMessageId,
+    };
+  }
+
+  // ==========================================
+  // PARTICIPANT MEMBERSHIP
+  // ==========================================
+
+  /// Checks whether the supplied Firebase UID
+  /// belongs to this conversation.
+  ///
+  /// This is a local structural check and does
+  /// not establish backend authorization.
+  bool containsParticipant(String uid) {
+    return participantUids.contains(uid);
+  }
+
+  /// Returns the other participant's Firebase UID.
+  ///
+  /// Throws ArgumentError when the supplied UID
+  /// does not belong to this conversation.
+  String otherParticipantUid(String currentUid) {
+    if (participantUids[0] == currentUid) {
+      return participantUids[1];
+    }
+
+    if (participantUids[1] == currentUid) {
+      return participantUids[0];
+    }
+
+    throw ArgumentError('The user is not a participant in this conversation.');
+  }
+
+  // ==========================================
+  // VALUE EQUALITY
+  // ==========================================
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        other is Conversation &&
+            other.id == id &&
+            other.participantUids[0] == participantUids[0] &&
+            other.participantUids[1] == participantUids[1] &&
+            other.participantSentryIds[0] == participantSentryIds[0] &&
+            other.participantSentryIds[1] == participantSentryIds[1] &&
+            other.createdBy == createdBy &&
+            other.createdAt.isAtSameMomentAs(createdAt) &&
+            other.updatedAt.isAtSameMomentAs(updatedAt) &&
+            other.lastMessageId == lastMessageId;
+  }
+
+  @override
+  int get hashCode {
+    return Object.hash(
+      id,
+      Object.hashAll(participantUids),
+      Object.hashAll(participantSentryIds),
+      createdBy,
+      createdAt.microsecondsSinceEpoch,
+      updatedAt.microsecondsSinceEpoch,
+      lastMessageId,
+    );
+  }
   // Membership utilities and value equality follow in Stage D.
 }
