@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -10,6 +12,7 @@ import 'core/theme/app_theme.dart';
 import 'navigation/app_routes.dart';
 import 'navigation/auth_gate.dart';
 import 'navigation/auth_session_boundary.dart';
+import 'navigation/messaging_session_boundary.dart';
 import 'navigation/profile_session_boundary.dart';
 
 import 'providers/auth_controller.dart';
@@ -23,6 +26,10 @@ import 'services/contact_service.dart';
 import 'providers/contact_controller.dart';
 import 'providers/contact_scope.dart';
 import 'services/user_profile_service.dart';
+import 'services/conversation_service.dart';
+import 'services/message_service.dart';
+import 'services/firebase_conversation_service.dart';
+import 'services/firebase_message_service.dart';
 
 import 'screens/auth/splash_screen.dart';
 
@@ -95,6 +102,7 @@ Future<void> main() async {
         authService: FirebaseAuthService(),
         profileService: FirebaseUserProfileService(),
         contactService: FirebaseContactService(),
+        enableFirebaseMessaging: true,
       ),
     );
   } catch (error, stackTrace) {
@@ -116,15 +124,38 @@ class MyApp extends StatefulWidget {
     this.authService,
     this.profileService,
     this.contactService,
+    this.conversationService,
+    this.messageService,
+    this.enableFirebaseMessaging = false,
   }) : assert(
          profileService == null || authService != null,
          'Profile service requires an authentication service.',
+       ),
+       assert(
+         (conversationService == null) == (messageService == null),
+         'Messaging services must be supplied as a pair.',
+       ),
+       assert(
+         !enableFirebaseMessaging || conversationService == null,
+         'Choose owned Firebase services or injected messaging services.',
+       ),
+       assert(
+         (!enableFirebaseMessaging && conversationService == null) ||
+             authService != null,
+         'Messaging requires an authentication service.',
        );
 
   final ContactService? contactService;
   final AuthService? authService;
-
   final UserProfileService? profileService;
+
+  /// Optional borrowed services for dependency injection and widget tests.
+  final ConversationService? conversationService;
+  final MessageService? messageService;
+
+  /// Only the real application entry point enables internally owned Firebase
+  /// services. Existing UI-only and authentication-only tests remain isolated.
+  final bool enableFirebaseMessaging;
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -140,10 +171,13 @@ class _MyAppState extends State<MyApp> {
   }
 
   late final PreferencesController _preferencesController;
-
   late final AuthController? _authController;
-
   late final UserProfileController? _profileController;
+
+  late final FirebaseConversationService? _ownedConversationService;
+  late final FirebaseMessageService? _ownedMessageService;
+  late final ConversationService? _conversationService;
+  late final MessageService? _messageService;
 
   // ========================================
   // CONTROLLER INITIALISATION
@@ -156,8 +190,17 @@ class _MyAppState extends State<MyApp> {
     _preferencesController = PreferencesController();
 
     final authService = widget.authService;
-
     final profileService = widget.profileService;
+
+    _ownedConversationService = widget.enableFirebaseMessaging
+        ? FirebaseConversationService()
+        : null;
+    _ownedMessageService = widget.enableFirebaseMessaging
+        ? FirebaseMessageService()
+        : null;
+    _conversationService =
+        _ownedConversationService ?? widget.conversationService;
+    _messageService = _ownedMessageService ?? widget.messageService;
 
     _authController = authService == null
         ? null
@@ -178,16 +221,27 @@ class _MyAppState extends State<MyApp> {
   // CONTROLLER DISPOSAL
   // ========================================
 
+  Future<void> _closeOwnedMessagingServices() async {
+    final conversations = _ownedConversationService;
+    final messages = _ownedMessageService;
+    try {
+      await Future.wait<void>([
+        if (conversations != null) conversations.close(),
+        if (messages != null) messages.close(),
+      ]);
+    } catch (_) {
+      debugPrint('[Messaging] Service cleanup failed.');
+    }
+  }
+
   @override
   void dispose() {
     _authController?.removeListener(_syncContacts);
     _contacts?.dispose();
     _profileController?.dispose();
-
     _authController?.dispose();
-
     _preferencesController.dispose();
-
+    unawaited(_closeOwnedMessagingServices());
     super.dispose();
   }
 
@@ -229,11 +283,9 @@ class _MyAppState extends State<MyApp> {
 
   Widget _buildSessionTree(Widget application) {
     final authController = _authController;
-
     final profileController = _profileController;
 
-    // Preserve compatibility with existing
-    // UI-only tests.
+    // Preserve compatibility with existing UI-only tests.
     if (authController == null) {
       return application;
     }
@@ -243,8 +295,7 @@ class _MyAppState extends State<MyApp> {
       child: application,
     );
 
-    // Preserve compatibility with existing
-    // authentication-only tests.
+    // Preserve compatibility with existing authentication-only tests.
     if (profileController == null) {
       return AuthScope(
         controller: authController,
@@ -252,18 +303,13 @@ class _MyAppState extends State<MyApp> {
       );
     }
 
-    // Full authentication and profile integration.
     return AuthScope(
       controller: authController,
-
       child: UserProfileScope(
         controller: profileController,
-
         child: ProfileSessionBoundary(
           authController: authController,
-
           profileController: profileController,
-
           child: authenticatedApplication,
         ),
       ),
@@ -281,10 +327,26 @@ class _MyAppState extends State<MyApp> {
         ? _buildMaterialApp()
         : ContactScope(controller: contacts, child: _buildMaterialApp());
 
+    final sessionTree = _buildSessionTree(application);
+    final auth = _authController;
+    final conversations = _conversationService;
+    final messages = _messageService;
+
+    // The messaging boundary is above the authentication-keyed navigation
+    // subtree, so route resets cannot recreate the session controllers.
+    final messagingTree =
+        auth != null && conversations != null && messages != null
+        ? MessagingSessionBoundary(
+            authController: auth,
+            conversationService: conversations,
+            messageService: messages,
+            child: sessionTree,
+          )
+        : sessionTree;
+
     return PreferencesScope(
       controller: _preferencesController,
-
-      child: _buildSessionTree(application),
+      child: messagingTree,
     );
   }
 }
@@ -325,9 +387,7 @@ class FirebaseStartupErrorApp extends StatelessWidget {
 
                   Text(
                     'Unable to start application',
-
                     textAlign: TextAlign.center,
-
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
 
@@ -338,7 +398,6 @@ class FirebaseStartupErrorApp extends StatelessWidget {
                     'initialise its backend services. '
                     'Please restart the application '
                     'and try again.',
-
                     textAlign: TextAlign.center,
                   ),
                 ],

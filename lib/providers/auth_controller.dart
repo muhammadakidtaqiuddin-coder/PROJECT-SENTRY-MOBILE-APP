@@ -11,6 +11,7 @@ class AuthController extends ChangeNotifier {
     _subscription = service.authStateChanges.listen(
       _handleAuthStateChanged,
       onError: _handleAuthStateError,
+      onDone: _invalidateAuthState,
     );
   }
 
@@ -74,6 +75,11 @@ class AuthController extends ChangeNotifier {
   }
 
   void _handleAuthStateError(Object error, StackTrace stackTrace) {
+    _invalidateAuthState();
+  }
+
+  // A terminated authentication source cannot establish a current session.
+  void _invalidateAuthState() {
     if (_disposed) {
       return;
     }
