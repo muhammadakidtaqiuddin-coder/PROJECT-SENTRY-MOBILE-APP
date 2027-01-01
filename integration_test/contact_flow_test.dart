@@ -28,10 +28,11 @@ void main() {
     final auth = FirebaseAuth.instance;
     final db = FirebaseFirestore.instance;
 
-    // Configure emulators before accessing Firebase data.
-    await auth.useAuthEmulator('127.0.0.1', 9099);
+    // Preserve loopback addressing for physical Android
+    // devices connected through ADB reverse forwarding.
+    await auth.useAuthEmulator('127.0.0.1', 9099, automaticHostMapping: false);
 
-    db.useFirestoreEmulator('127.0.0.1', 8080);
+    db.useFirestoreEmulator('127.0.0.1', 8080, automaticHostMapping: false);
 
     db.settings = const Settings(persistenceEnabled: false);
 
